@@ -1,6 +1,6 @@
 # Política de Privacidade / Privacy Policy
 
-Rembg Studio 1.1.0 · última atualização / last updated: 2026-11-27
+Rembg Studio 1.2.0 · última atualização / last updated: 2026-12-22
 
 [Português](#português) · [English](#english)
 

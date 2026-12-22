@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-22
 
 ### Fixed
 
@@ -25,7 +25,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 - The model is loaded when images are added, so the first cutout starts sooner (can be turned off).
 - Time estimate for the batch, taskbar progress, and a notification when a batch ends in the background.
 - Confirmation before closing with unsaved results or work in progress.
-- GPU-free tests for the cutout and finishing engine, and end-to-end tests for the new features.
+- Tests: a GPU-free suite for the cutout and finishing engine, end-to-end tests for the new features, and a workflow
+  that installs, updates, opens and uninstalls the packages.
 
 ### Changed
 
