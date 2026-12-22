@@ -1,0 +1,59 @@
+# Instala, atualiza, abre e desinstala os pacotes de uma execucao do workflow "release",
+# numa maquina descartavel. Rode antes de publicar o rascunho:
+#   gh workflow run installer-test.yml -f run_id=<id> -f version=1.2.0 -f previous=1.1.0
+name: installer-test
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID da execucao do workflow release
+        required: true
+      version:
+        description: Versao dos pacotes (ex. 1.2.0)
+        required: true
+      previous:
+        description: Versao publicada para instalar antes (vazio = maquina limpa)
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+      VERSION: ${{ inputs.version }}
+      PREVIOUS: ${{ inputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Download the packages
+        shell: pwsh
+        run: |
+          gh run download $env:RUN_ID --name packages --dir packages
+          if ($LASTEXITCODE) { exit 1 }
+          if ($env:PREVIOUS) {
+            gh release download "v$env:PREVIOUS" --pattern "RembgStudio-Setup-$env:PREVIOUS.exe" --dir previous
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          Get-ChildItem packages, previous -ErrorAction SilentlyContinue | Get-FileHash | Format-Table Hash, Path -AutoSize | Out-String -Width 200
+      - name: Install, open, update and uninstall
+        shell: pwsh
+        run: |
+          $extra = if ($env:PREVIOUS) { @("previous/RembgStudio-Setup-$env:PREVIOUS.exe") } else { @() }
+          node tests/installer-ci.mjs packages $env:VERSION @extra
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-shots
+          path: installer-shots
+          if-no-files-found: ignore
