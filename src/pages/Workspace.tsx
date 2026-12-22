@@ -1,10 +1,13 @@
-import { CircleAlert, Download, FolderOpen, ImagePlus, Layers, Play, RotateCcw, Square, Trash2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CircleAlert, Copy, Download, FolderOpen, ImagePlus, Layers, Play, RotateCcw, Square, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { Item } from '../../shared/types'
 import { Viewer } from '../components/Viewer'
 import { AdvancedFields, Collapsible, fmtBytes, fmtMs, fmtRes, Meter, ModelSelect, StatusBadge } from '../components/common'
+import { FinishPanel, FORMAT_LABEL } from '../components/FinishPanel'
+import { RetouchPanel } from '../components/RetouchPanel'
+import { isPlainFinish } from '../../shared/types'
 import { modelMeta } from '../models'
-import { addFromDialog, api, canProcess, isBusy, processIds, processTargets, saveMany, saveOne, useStore } from '../state'
+import { addFromDialog, api, canProcess, copyResult, isBusy, processIds, processTargets, saveMany, saveOne, useStore, type Tab } from '../state'
 
 function Empty() {
   return (
@@ -18,9 +21,9 @@ function Empty() {
           <ImagePlus size={30} />
         </span>
         <span className="text-xl font-semibold">Arraste imagens para cá</span>
-        <span className="text-muted">Uma ou várias de uma vez. Pastas também funcionam.</span>
+        <span className="text-muted">Uma, várias ou uma pasta inteira. Também dá para colar com Ctrl+V.</span>
         <span className="btn btn-primary pointer-events-none">Selecionar arquivos</span>
-        <span className="text-xs text-muted">PNG · JPG · WEBP · BMP · TIFF — tudo é processado no seu PC</span>
+        <span className="text-xs text-muted">PNG, JPG, WebP, BMP ou TIFF. Tudo é processado no seu PC.</span>
       </button>
     </div>
   )
@@ -33,7 +36,7 @@ function OutputName({ item }: { item: Item }) {
   const stem = item.name.replace(/\.[^.]+$/, '')
   return (
     <div>
-      <div className="label mb-1">Nome do arquivo final</div>
+      <div className="label mb-1.5">Nome do arquivo final</div>
       <input
         className="field"
         value={text}
@@ -49,12 +52,18 @@ function OutputName({ item }: { item: Item }) {
 function Filmstrip() {
   const items = useStore((s) => s.items)
   const currentId = useStore((s) => s.currentId)
+  const active = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // chaves de proposito: scrollIntoView devolve uma Promise, que o React trataria como limpeza
+    void active.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [currentId])
   if (items.length < 2) return null
   return (
     <div className="flex gap-2 overflow-x-auto border-t border-line bg-panel p-2">
       {items.map((i) => (
         <button
           key={i.id}
+          ref={i.id === currentId ? active : undefined}
           title={i.name}
           onClick={() => useStore.setState({ currentId: i.id })}
           className={`checker relative h-14 w-14 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 ${i.id === currentId ? 'border-accent' : 'border-transparent'}`}
@@ -82,6 +91,58 @@ function Info({ k, v }: { k: string; v: React.ReactNode }) {
   )
 }
 
+/** Resultados ja gerados desta imagem: comparar modelos sem reprocessar. */
+function Versions({ item }: { item: Item }) {
+  // depois de um cancelamento ou erro, o resultado anterior continua ao alcance
+  if (item.versions.length < (item.status === 'done' ? 2 : 1)) return null
+  return (
+    <div>
+      <div className="label mb-1.5">Versões desta imagem</div>
+      <div className="grid grid-cols-3 gap-2">
+        {item.versions.map((v) => {
+          const on = v.id === item.versionId && item.status === 'done'
+          return (
+            <button key={v.id} data-testid="version" aria-pressed={on} disabled={isBusy(item)} title={`${v.model}, ${fmtMs(v.timeMs)}`} onClick={() => void api().useVersion(item.id, v.id)} className="group flex min-w-0 cursor-pointer flex-col gap-1 text-left text-xs disabled:cursor-default disabled:opacity-50">
+              <span className={`checker block h-16 overflow-hidden rounded-lg border transition-colors ${on ? 'border-accent ring-2 ring-accent/50' : 'border-line group-hover:border-muted'}`}><img src={v.thumbUrl} alt="" className="h-full w-full object-contain" /></span>
+              <span className={`truncate ${on ? 'font-medium' : 'text-muted'}`}>{modelMeta(v.model).label}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+const TABS: [Tab, string][] = [['cut', 'Recorte'], ['retouch', 'Retoque'], ['finish', 'Acabamento']]
+
+function Tabs({ item }: { item: Item }) {
+  const tab = useStore((s) => s.tab)
+  const edited: Record<Tab, boolean> = {
+    cut: false,
+    retouch: item.strokes.length > 0 || !!item.finish.edge.shift || !!item.finish.edge.feather,
+    finish: !isPlainFinish({ ...item.finish, edge: { shift: 0, feather: 0 } }),
+  }
+  const move = (e: React.KeyboardEvent) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!d) return
+    e.preventDefault()
+    e.stopPropagation()
+    const next = TABS[(TABS.findIndex(([t]) => t === tab) + d + TABS.length) % TABS.length][0]
+    useStore.setState({ tab: next })
+    ;(e.currentTarget.querySelector(`[data-testid="tab-${next}"]`) as HTMLElement | null)?.focus()
+  }
+  return (
+    <div role="tablist" className="grid shrink-0 grid-cols-[1fr_1fr_1.25fr] border-b border-line px-1" onKeyDown={move}>
+      {TABS.map(([id, label]) => (
+        <button key={id} role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} data-testid={`tab-${id}`} onClick={() => useStore.setState({ tab: id })}
+          className={`relative flex h-12 cursor-pointer items-center justify-center gap-1.5 font-medium transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full ${tab === id ? 'text-fg after:bg-accent' : 'text-muted hover:text-fg'}`}>
+          {label}{edited[id] && <span className="h-1.5 w-1.5 rounded-full bg-accent2" aria-label="com ajustes" />}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function Workspace() {
   const items = useStore((s) => s.items)
   const currentId = useStore((s) => s.currentId)
@@ -89,6 +150,8 @@ export function Workspace() {
   const options = useStore((s) => s.options)
   const stats = useStore((s) => s.stats)
   const env = useStore((s) => s.env)
+  const tab = useStore((s) => s.tab)
+  const format = useStore((s) => s.settings.exportFormat)
   const item = items.find((i) => i.id === currentId)
 
   if (!item) return <Empty />
@@ -108,7 +171,11 @@ export function Workspace() {
         <Filmstrip />
       </div>
       <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-panel">
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <Tabs item={item} />
+        <div key={tab} role="tabpanel" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+          {tab === 'retouch' && <RetouchPanel item={item} />}
+          {tab === 'finish' && <FinishPanel item={item} />}
+          {tab === 'cut' && <>
           <div>
             <div className="label mb-1.5">Modelo</div>
             <ModelSelect testId="model-select" value={model} onChange={(m) => useStore.setState({ model: m })} />
@@ -125,6 +192,8 @@ export function Workspace() {
           <Collapsible title="Opções avançadas" badge={customized ? <span className="text-xs text-accent2">alteradas</span> : null}>
             <AdvancedFields value={options} onChange={(o) => useStore.setState({ options: o })} />
           </Collapsible>
+
+          <Versions item={item} />
 
           <div className="card flex flex-col gap-1.5 p-3">
             <div className="selectable truncate font-semibold" title={item.path}>{item.name}</div>
@@ -145,6 +214,7 @@ export function Workspace() {
           </div>
 
           {item.status === 'done' && <OutputName item={item} />}
+          </>}
         </div>
 
         <div className="flex flex-col gap-2 border-t border-line p-4">
@@ -156,9 +226,12 @@ export function Workspace() {
               {item.status === 'done' ? (changedModel ? `Reprocessar com ${meta.label}` : 'Reprocessar') : 'Remover fundo'}
             </button>
           )}
-          <button data-testid="save" className={`btn h-10 ${item.status === 'done' && !changedModel ? 'btn-primary' : ''}`} disabled={item.status !== 'done'} onClick={() => void saveOne(item.id)}>
-            <Download size={15} />Salvar PNG
+          <div className="flex gap-2">
+          <button data-testid="save" className={`btn h-10 flex-1 ${item.status === 'done' && !changedModel ? 'btn-primary' : ''}`} disabled={item.status !== 'done'} onClick={() => void saveOne(item.id)}>
+            <Download size={15} />Salvar {FORMAT_LABEL[format]}
           </button>
+          <button data-testid="copy" className="btn h-10 w-10 px-0" title="Copiar imagem (Ctrl+C)" aria-label="Copiar imagem" disabled={item.status !== 'done'} onClick={() => void copyResult(item.id)}><Copy size={15} /></button>
+          </div>
           {items.length > 1 && (
             <div className="grid grid-cols-2 gap-2">
               <button className="btn" disabled={!all.ids.length || items.some(isBusy)} onClick={() => void processIds(all.ids)}><Layers size={14} />{all.redo ? 'Refazer todas' : 'Processar todas'}</button>

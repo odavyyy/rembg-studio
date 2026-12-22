@@ -3,7 +3,9 @@
 import { ChevronsLeftRight, Loader2, Maximize, Minus, Plus } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Item, PreviewBg, PreviewMode } from '../../shared/types'
-import { saveSettings, useStore } from '../state'
+import { isPlainFinish, reframes } from '../../shared/types'
+import { api, brushing, saveSettings, useStore } from '../state'
+import { BrushCanvas } from './BrushCanvas'
 import { stageText } from './common'
 
 const BG_CLASS: Record<PreviewBg, string> = { checker: 'checker', black: 'bg-view-black', white: 'bg-view-white', gray: 'bg-view-gray' }
@@ -19,12 +21,20 @@ export function Viewer({ item }: { item: Item }) {
   const [split, setSplit] = useState(0.5)
 
   const hasResult = !!item.resultUrl && item.status !== 'invalid'
-  const sameShape = !hasResult || (item.resultWidth === item.width && item.resultHeight === item.height)
+  // com acabamento, a previa ja composta entra no lugar do recorte puro
+  const resultUrl = item.finalUrl ?? item.resultUrl
+  const resultW = item.finalWidth ?? item.resultWidth
+  const resultH = item.finalHeight ?? item.resultHeight
+  const editing = useStore((s) => brushing(s, item))
+  const [space, setSpace] = useState(false)
+  const [natural, setNatural] = useState(0)
+  const sameShape = !hasResult || (item.resultWidth === item.width && item.resultHeight === item.height && !(item.finalUrl && reframes(item.finish)))
   let shown: PreviewMode = hasResult ? mode : 'original'
   if (shown === 'compare' && !sameShape) shown = 'result'
+  if (editing) shown = 'original'
 
-  const iw = (shown === 'result' ? item.resultWidth : item.width) || 1
-  const ih = (shown === 'result' ? item.resultHeight : item.height) || 1
+  const iw = (shown === 'result' ? resultW : item.width) || 1
+  const ih = (shown === 'result' ? resultH : item.height) || 1
 
   useLayoutEffect(() => {
     const el = box.current!
@@ -40,6 +50,33 @@ export function Viewer({ item }: { item: Item }) {
 
   useLayoutEffect(() => setFitted(true), [item.id])
   const v = fitted ? fitView() : view
+
+  // pede uma previa mais nitida so quando o zoom realmente mostra a diferenca
+  const adjusted = item.status === 'done' && item.kind === 'cutout' && (!isPlainFinish(item.finish) || item.strokes.length > 0)
+  const blurry = natural > 0 && iw * v.scale * devicePixelRatio > natural * 1.15 && Math.max(item.width ?? 0, item.height ?? 0) > 1600
+  const wantedLevel = item.finalLevel === null || item.finalLevel === 'thumb' ? 'screen' : item.finalLevel === 'screen' && blurry ? 'full' : null
+  useEffect(() => {
+    if (!adjusted || editing || !wantedLevel || item.rendering || item.renderError) return
+    const t = setTimeout(() => void api().requestPreview(item.id, wantedLevel), wantedLevel === 'full' ? 350 : 0)
+    return () => clearTimeout(t)
+  }, [adjusted, editing, wantedLevel, item.id, item.rendering, item.renderError])
+
+  useEffect(() => {
+    if (!editing) return setSpace(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || (e.target as HTMLElement).closest('input[type=text], textarea')) return
+      // fora da imagem, a barra de espaco continua acionando o botao em foco
+      if (e.type === 'keydown' && !box.current?.matches(':hover')) return
+      e.preventDefault()
+      setSpace(e.type === 'keydown')
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('keyup', key)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('keyup', key)
+    }
+  }, [editing])
 
   const zoomAt = useCallback(
     (factor: number, cx = size.w / 2, cy = size.h / 2) => {
@@ -64,7 +101,7 @@ export function Viewer({ item }: { item: Item }) {
   }, [zoomAt])
 
   const drag = (e: React.PointerEvent, onMove: (dx: number, dy: number, ev: PointerEvent) => void) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 && e.button !== 1) return
     e.preventDefault()
     const sx = e.clientX
     const sy = e.clientY
@@ -104,9 +141,10 @@ export function Viewer({ item }: { item: Item }) {
             <button
               key={m}
               data-testid={`mode-${m}`}
-              disabled={m !== 'original' && (!hasResult || (m === 'compare' && !sameShape))}
+              disabled={editing || (m !== 'original' && (!hasResult || (m === 'compare' && !sameShape)))}
+              title={m === 'compare' && hasResult && !sameShape ? 'Indisponível: o resultado tem outro enquadramento' : undefined}
               onClick={() => void saveSettings({ previewMode: m })}
-              className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors disabled:cursor-default disabled:opacity-35 ${shown === m ? 'bg-hover text-fg' : 'text-muted'}`}
+              className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors disabled:cursor-default disabled:opacity-35 ${shown === m && !editing ? 'bg-hover text-fg' : 'text-muted'}`}
             >
               {m === 'compare' ? 'Comparar' : m === 'result' ? 'Resultado' : 'Original'}
             </button>
@@ -138,10 +176,11 @@ export function Viewer({ item }: { item: Item }) {
       <div ref={box} data-testid="viewer" className="relative min-h-0 flex-1 cursor-grab overflow-hidden active:cursor-grabbing" onPointerDown={pan} onDoubleClick={() => setFitted(true)}>
         {item.originalUrl && size.w > 0 && (
           <div className="absolute shadow-2xl shadow-black/30" style={frame}>
-            {shown !== 'original' && (
+            {(shown !== 'original' || editing) && (
               <div className={`absolute inset-0 ${BG_CLASS[bg]}`} style={shown === 'compare' ? { clipPath: `inset(0 0 0 ${cut}px)` } : undefined} />
             )}
-            {shown !== 'result' && (
+            {editing && <BrushCanvas key={item.id} item={item} scale={v.scale} panning={space} />}
+            {shown !== 'result' && !editing && (
               <img
                 data-testid="img-original"
                 src={item.originalUrl}
@@ -153,7 +192,8 @@ export function Viewer({ item }: { item: Item }) {
             {shown !== 'original' && (
               <img
                 data-testid="img-result"
-                src={item.resultUrl!}
+                src={resultUrl!}
+                onLoad={(e) => setNatural(e.currentTarget.naturalWidth)}
                 className={imgClass}
                 style={{ imageRendering: pixelated, clipPath: shown === 'compare' ? `inset(0 0 0 ${cut}px)` : undefined }}
                 alt="Sem fundo"
@@ -191,6 +231,12 @@ export function Viewer({ item }: { item: Item }) {
             <Loader2 size={15} className="animate-spin" />
             {item.status === 'processing' ? stageText(item) : item.status === 'queued' ? 'Na fila…' : 'Lendo imagem…'}
           </div>
+        )}
+        {item.rendering && !editing && item.status === 'done' && (
+          <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/75 p-2 text-white" aria-label="Atualizando prévia"><Loader2 size={15} className="animate-spin" /></div>
+        )}
+        {item.renderError && item.status === 'done' && (
+          <div className="selectable absolute bottom-4 left-1/2 z-20 max-w-[80%] -translate-x-1/2 rounded-xl border border-bad/50 bg-panel px-4 py-3 text-bad" data-testid="render-error">{item.renderError}</div>
         )}
         {(item.status === 'error' || item.status === 'invalid') && (
           <div className="selectable absolute bottom-4 left-1/2 z-20 max-w-[80%] -translate-x-1/2 rounded-xl border border-bad/50 bg-panel px-4 py-3 text-bad" data-testid="viewer-error">

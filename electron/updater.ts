@@ -82,6 +82,8 @@ export interface UpdaterHooks {
   isBusy: () => boolean
   unsavedResults: () => number
   /** encerra o processo Python e espera ele sair */
+  /** o usuario ja confirmou a instalacao: nao perguntar de novo ao fechar */
+  allowClose: () => void
   stopWorker: () => Promise<void>
   resumeWorker: () => void
 }
@@ -457,6 +459,7 @@ export class Updater extends EventEmitter {
     // abre pelo Windows: o usuario ve o assistente e os avisos do sistema
     const error = await shell.openPath(file)
     if (error) throw new Error(`Não foi possível abrir o instalador: ${error}`)
+    this.hooks.allowClose()
     setTimeout(() => app.quit(), 800)
   }
 

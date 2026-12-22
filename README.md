@@ -25,15 +25,26 @@
 </p>
 
 Aplicativo para Windows que remove o fundo de imagens usando o [rembg](https://github.com/danielgatis/rembg), com
-aceleração por GPU e processamento em lote. Arraste as imagens, compare o antes e o depois e exporte PNGs
-transparentes. As imagens são processadas no seu computador e não são enviadas para lugar nenhum.
+aceleração por GPU e processamento em lote. Arraste as imagens, corrija com o pincel, escolha o fundo e salve em
+PNG, WebP ou JPG. As imagens são processadas no seu computador e não são enviadas para lugar nenhum.
 
 > **A interface do app é em português.**
 >
 > **O rembg não vem junto.** Você o [instala uma vez](#instalação), e o app o encontra e usa.
 
+> **Este texto descreve o código deste repositório, que ainda não saiu numa release.** Os downloads acima são da 1.1.0, que
+> não tem o acabamento, o pincel, as versões nem os formatos WebP e JPG.
+
 ## Funcionalidades
 
+- **Bordas com a cor certa.** O recorte padrão do rembg mistura a borda com preto, o que deixa um contorno escuro
+  sobre fundos claros. O app estima a cor real do objeto na borda.
+- **Retoque com pincel**: apagar e restaurar, com desfazer e refazer; encolher, expandir e suavizar a borda.
+- **Acabamento**: fundo de cor, degradê, imagem ou o original desfocado; sombra; contorno; corte rente ao objeto,
+  margem, proporção (1:1, 4:5, 9:16…) e tamanho final. Há estilos prontos, e um clique aplica tudo ao lote.
+- **Versões**: os seis últimos resultados de cada imagem ficam guardados, e dá para alternar entre eles sem
+  reprocessar.
+- Colar imagens com Ctrl+V e copiar o resultado com Ctrl+C.
 - Arraste arquivos ou uma pasta (só o primeiro nível), ou use o seletor. PNG, JPEG, WebP, BMP e TIFF.
 - Controle deslizante de antes e depois, visão original e final, zoom, arraste e ajuste à tela.
 - Fundos de prévia (quadriculado, preto, branco e cinza). Eles nunca mudam o arquivo exportado.
@@ -43,7 +54,8 @@ transparentes. As imagens são processadas no seu computador e não são enviada
 - Lista de modelos montada a partir do que a sua instalação do rembg informa.
 - Opções avançadas: alpha matting, refinamento de bordas com ViTMatte, limpeza da máscara, remoção de halo
   colorido e exportar só a máscara.
-- Exportação em PNG transparente. O perfil de cor (ICC) é mantido em imagens RGB.
+- Exportação em PNG, WebP ou JPG. O perfil de cor (ICC) é mantido em imagens RGB; com fundo ou contorno colorido, o
+  arquivo sai em sRGB.
 - Pasta de saída, padrão de nomes, renomear cada imagem e salvar automaticamente. Nada é substituído sem perguntar.
 - Histórico de recentes (miniaturas e caminhos, sem cópias das suas imagens).
 - Página de diagnóstico com teste real da GPU.
@@ -51,8 +63,10 @@ transparentes. As imagens são processadas no seu computador e não são enviada
 
 ## Telas
 
-| Antes e depois | Lote |
+| Acabamento: fundo desfocado | Acabamento: foto de produto |
 |---|---|
+| ![Aba Acabamento com o fundo original desfocado](docs/screenshots/finish.png) | ![Objeto centralizado em fundo branco com sombra](docs/screenshots/product.png) |
+| **Antes e depois (1.1.0)** | **Lote (1.1.0)** |
 | ![Tela principal com o controle de antes e depois](docs/screenshots/workspace.png) | ![Fila em lote](docs/screenshots/batch.png) |
 | **Modelos** | **Recentes** |
 | ![Lista de modelos](docs/screenshots/models.png) | ![Histórico](docs/screenshots/recents.png) |
@@ -203,10 +217,14 @@ Veja a tabela completa em [MODEL_LICENSES.md](MODEL_LICENSES.md). Isto não é a
   travar o computador. O ViTMatte não entra nesse limite.
 - Imagens acima de 250 megapixels são recusadas.
 - Só o primeiro quadro de arquivos com vários quadros é processado. Imagens de 16 bits viram 8 bits.
-- Os PNGs exportados **não** mantêm os metadados EXIF. O perfil ICC só é mantido quando a origem é RGB; imagens
+- Os arquivos exportados **não** mantêm os metadados EXIF. O perfil ICC só é mantido quando a origem é RGB; imagens
   CMYK são convertidas sem gerenciamento de cor.
-- **Resultados não salvos são perdidos ao fechar o app:** o cache temporário é apagado na próxima abertura (até lá
+- **Resultados não salvos são perdidos ao fechar o app** (ele pede confirmação antes). O cache temporário é apagado na próxima abertura (até lá
   os arquivos continuam em `%APPDATA%\Rembg Studio\cache`). Ligue o salvamento automático para mantê-los.
+- As pinceladas e o acabamento valem enquanto o app está aberto. Um arquivo com acabamento, reaberto por
+  **Recentes**, não volta a ser um recorte editável: reprocesse o original.
+- O pincel não funciona com o `u2net_cloth_seg` nem com a máscara exportada sozinha.
+- WebP aceita no máximo 16383 pixels de lado. JPG não tem transparência: sem fundo escolhido, ele sai branco.
 - Cancelar reinicia o processo do rembg, e a imagem seguinte recarrega o modelo.
 - A fila aceita até 1000 imagens, e o histórico guarda até 300 itens.
 - A interface existe apenas em português.
@@ -225,6 +243,10 @@ As versões **não têm assinatura digital** e nenhum pedido de assinatura foi a
 [política de assinatura de código (Code signing policy)](CODE_SIGNING_POLICY.md), em inglês.
 
 ## O que foi testado
+
+**Código ainda sem release**, em compilação local, no mesmo computador: `tests/e2e.mjs` (33 verificações),
+`tests/e2e-studio.mjs` (22), `tests/update-e2e.mjs` e `tests/test_worker.py`. O ViTMatte só foi testado com um
+resultado simulado, e o instalador não foi testado.
 
 Versão 1.1.0, num único computador (veja os requisitos).
 
@@ -272,6 +294,8 @@ npm start
 | `npm run art` | Gera de novo o `docs/banner.png`. |
 | `node scripts/botoes.mjs` | Gera de novo os botões de download e os links no topo dos READMEs. |
 | `node tests/unit.mjs` | Regras do atualizador (não precisa de GPU). |
+| `<python do rembg> -I -B tests/test_worker.py` | Recorte e acabamento, sem GPU e sem modelo. |
+| `node tests/e2e-studio.mjs <pasta-vazia> <acabamento\|edicao>` | Acabamento, formatos, pincel e versões no app real. As duas partes podem rodar ao mesmo tempo. |
 | `node tests/e2e.mjs <pasta-vazia>` | Testes de ponta a ponta. Passe um `.exe` empacotado como segundo argumento para testá-lo. |
 | `node tests/update-e2e.mjs <pasta-vazia> release <portátil-seguinte.exe>` | Testes do atualizador em pacotes. |
 | `node tests/netaudit.mjs <pasta-vazia>` | Observa o uso de rede do app. |

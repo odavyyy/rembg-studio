@@ -1,8 +1,8 @@
 import { CircleAlert, CircleCheck, FolderOpen, Loader2, RefreshCw, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { DevicePref, GpuTest, PreviewBg, PreviewMode, Theme } from '../../shared/types'
-import { DEFAULT_OPTIONS } from '../../shared/types'
-import { AdvancedFields, Collapsible, fmtMs, ModelSelect, Toggle } from '../components/common'
+import type { DevicePref, ExportFormat, GpuTest, PreviewBg, PreviewMode, Theme } from '../../shared/types'
+import { DEFAULT_FINISH, DEFAULT_OPTIONS, isPlainFinish } from '../../shared/types'
+import { AdvancedFields, Collapsible, fmtMs, ModelSelect, Slider, Toggle } from '../components/common'
 import { api, errorText, refreshEnv, saveSettings, toast, useStore } from '../state'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -109,7 +109,7 @@ export function SettingsPage() {
   const [pattern, setPattern] = useState(s.namePattern)
   const [sample, setSample] = useState('')
   useEffect(() => setPattern(s.namePattern), [s.namePattern])
-  useEffect(() => void api().namePreview(pattern).then(setSample), [pattern, s.defaultModel])
+  useEffect(() => void api().namePreview(pattern).then(setSample), [pattern, s.defaultModel, s.exportFormat])
 
   return (
     <div className="h-full overflow-auto p-5">
@@ -120,9 +120,17 @@ export function SettingsPage() {
           <Row title="Dispositivo" hint="Automático usa a GPU quando ela funciona.">
             <Select<DevicePref> testId="device" value={s.device} onChange={(v) => void saveSettings({ device: v })} options={[['auto', 'Automático (GPU)'], ['cpu', 'Somente CPU']]} />
           </Row>
+          <Toggle title="Preparar o modelo ao adicionar imagens" hint="O primeiro recorte sai mais rápido. O modelo ocupa a memória da placa de vídeo assim que você adiciona uma imagem." checked={s.warmUp} onChange={(v) => void saveSettings({ warmUp: v })} />
           <Toggle testId="auto-process" title="Processar automaticamente ao importar" checked={s.autoProcess} onChange={(v) => void saveSettings({ autoProcess: v })} />
         </Section>
         <Section title="Saída">
+          <Row title="Formato do arquivo" hint="PNG e WebP guardam a transparência. JPG não.">
+            <Select<ExportFormat> testId="export-format" value={s.exportFormat} onChange={(v) => void saveSettings({ exportFormat: v })} options={[['png', 'PNG (sem perdas)'], ['webp', 'WebP (arquivo menor)'], ['jpg', 'JPG (sem transparência)']]} />
+          </Row>
+          {s.exportFormat !== 'png' && <Row title="Qualidade"><Slider label="" min={40} max={100} value={s.exportQuality} onChange={(v) => void saveSettings({ exportQuality: v })} /></Row>}
+          <Row title="Acabamento das próximas imagens" hint="Definido no Workspace, em Acabamento.">
+            {isPlainFinish(s.finish) ? <span className="text-muted">Nenhum</span> : <button className="btn" onClick={() => void saveSettings({ finish: DEFAULT_FINISH })}>Voltar a nenhum</button>}
+          </Row>
           <Row title="Pasta de saída padrão" hint="Sem pasta: o salvamento automático usa a pasta do original.">
             <div className="flex gap-2">
               <input className="field" readOnly value={s.outputDir ?? ''} placeholder="Não definida" title={s.outputDir ?? ''} />
@@ -145,8 +153,15 @@ export function SettingsPage() {
           <AdvancedFields value={s.options} onChange={(o) => void saveSettings({ options: o })} />
           <button className="btn mt-3" onClick={() => void saveSettings({ options: DEFAULT_OPTIONS })}>Restaurar padrões</button>
         </Collapsible>
+        <Section title="Atalhos">
+          <dl className="grid grid-cols-[repeat(2,auto_1fr)] items-center gap-x-3 gap-y-2.5">
+            {[['Ctrl O', 'Abrir imagens'], ['Ctrl V', 'Colar imagem'], ['Ctrl Enter', 'Remover o fundo'], ['Ctrl S', 'Salvar'], ['Ctrl C', 'Copiar resultado'], ['← →', 'Trocar de imagem'], ['Ctrl Z', 'Desfazer pincelada'], ['Ctrl Shift Z', 'Refazer pincelada'], ['X', 'Apagar ou restaurar'], ['[ ]', 'Tamanho do pincel']].map(([k, v]) => (
+              <div key={k} className="contents"><dt className="flex gap-1">{k.split(' ').map((x) => <kbd key={x}>{x}</kbd>)}</dt><dd className="text-muted">{v}</dd></div>
+            ))}
+          </dl>
+        </Section>
         <Diagnostics />
-        <p className="pb-2 text-center text-xs text-muted">Rembg Studio {version} · imagens processadas neste computador · atalhos: Ctrl+O abrir, Ctrl+Enter processar, Ctrl+S salvar</p>
+        <p className="pb-2 text-center text-xs text-muted">Rembg Studio {version} · imagens processadas neste computador</p>
       </div>
     </div>
   )

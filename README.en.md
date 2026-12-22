@@ -21,8 +21,8 @@
 <!-- botoes:fim -->
 
 A Windows desktop app for background removal using [rembg](https://github.com/danielgatis/rembg), with GPU
-acceleration and batch processing. Drop images in, compare before and after, and export transparent PNGs.
-Images are processed on your computer and are not uploaded anywhere.
+acceleration and batch processing. Drop images in, touch up with a brush, pick a background and save as
+PNG, WebP or JPG. Images are processed on your computer and are not uploaded anywhere.
 
 [Privacy policy](PRIVACY.md) · [Usage notes](TERMS.md) · [Model licenses](MODEL_LICENSES.md) · [Code signing policy](CODE_SIGNING_POLICY.md)
 
@@ -30,8 +30,18 @@ Images are processed on your computer and are not uploaded anywhere.
 >
 > **rembg is not bundled.** You install it once (see [Install](#install)); the app finds it and uses it.
 
+> **This page describes the code in this repository, which has not been released yet.** The downloads above are 1.1.0,
+> which has no finishing, brush, versions, WebP or JPG.
+
 ## Features
 
+- **Edges with the right color.** rembg's default cutout blends the edge with black, which leaves a dark outline on
+  light backgrounds. The app estimates the subject's real color at the edge.
+- **Brush**: erase and restore, with undo and redo; shrink, grow and feather the edge.
+- **Finishing**: color, gradient, image or blurred-original background; shadow; outline; crop to subject, margin,
+  aspect ratio and final size. Ready-made styles, and one click applies them to the whole batch.
+- **Versions**: the last six results of each image are kept, so you can switch between them without reprocessing.
+- Paste images with Ctrl+V and copy the result with Ctrl+C.
 - Drag and drop files or a folder (first level only), or use the file picker. PNG, JPEG, WebP, BMP and TIFF.
 - Before/after slider, original and result views, zoom, pan, fit to screen.
 - Preview backgrounds (checkerboard, black, white, gray). They never change the exported file.
@@ -40,7 +50,8 @@ Images are processed on your computer and are not uploaded anywhere.
 - Cancel, retry and reprocess with another model.
 - Model picker built from what your rembg installation reports.
 - Advanced options: alpha matting, ViTMatte edge refinement, mask clean-up, color halo removal, mask-only export.
-- PNG export with transparency. The embedded color profile (ICC) is kept for RGB sources.
+- PNG, WebP or JPG export. The embedded color profile (ICC) is kept for RGB sources; with a colored background or
+  outline the file is written in sRGB.
 - Output folder, file name pattern, per-image rename, auto-save. Existing files are not replaced without asking.
 - Recent items history (thumbnails and file paths, not copies of your images).
 - Diagnostics page with a real GPU test.
@@ -48,8 +59,10 @@ Images are processed on your computer and are not uploaded anywhere.
 
 ## Screenshots
 
-| Before / after | Batch |
+| Finishing: blurred background | Finishing: product photo |
 |---|---|
+| ![Finishing tab with the original background blurred](docs/screenshots/finish.png) | ![Subject centered on white with a shadow](docs/screenshots/product.png) |
+| **Before / after (1.1.0)** | **Batch (1.1.0)** |
 | ![Workspace with the before/after slider](docs/screenshots/workspace.png) | ![Batch queue](docs/screenshots/batch.png) |
 | **Models** | **Recent items** |
 | ![Model list](docs/screenshots/models.png) | ![History](docs/screenshots/recents.png) |
@@ -196,10 +209,14 @@ on 2026-11-27. It is not legal advice.
   limit when little RAM is free, instead of letting the PC stall. ViTMatte is not covered by this limit.
 - Images over 250 megapixels are rejected.
 - Only the first frame of multi-frame files is processed. 16-bit images are converted to 8-bit.
-- Exported PNGs do **not** keep EXIF metadata. The ICC profile is kept only when the source is RGB; CMYK
+- Exported files do **not** keep EXIF metadata. The ICC profile is kept only when the source is RGB; CMYK
   sources are converted without color management.
 - **Results you have not saved are lost when you close the app:** the temporary cache is deleted the next time it
   starts (until then the files remain under `%APPDATA%\Rembg Studio\cache`). Turn on auto-save to keep them.
+- Brush strokes and finishing last while the app is open. A finished file reopened from **Recentes** is no longer an
+  editable cutout: reprocess the original.
+- The brush does not work with `u2net_cloth_seg` or with a mask-only export.
+- WebP allows up to 16383 pixels per side. JPG has no transparency: without a background it comes out white.
 - Cancelling restarts the rembg process, so the next image reloads the model.
 - The queue holds up to 1000 images and the history up to 300 entries.
 
@@ -217,6 +234,10 @@ Builds are **not code-signed** and no signing application has been approved. See
 [code signing policy](CODE_SIGNING_POLICY.md).
 
 ## Status and testing
+
+**Unreleased code**, local build, same computer: `tests/e2e.mjs` (33 checks), `tests/e2e-studio.mjs` (22),
+`tests/update-e2e.mjs` and `tests/test_worker.py`. ViTMatte was only tested with a simulated result, and the
+installer was not tested.
 
 Version 1.1.0, one test machine (see Requirements).
 
@@ -269,6 +290,8 @@ npm start
 | `npm run notices` | Regenerate `THIRD_PARTY_NOTICES.md`. |
 | `npm run art` | Re-render `docs/banner.png` from `docs/art/banner.html`. |
 | `node scripts/botoes.mjs` | Regenerate the download buttons and links at the top of both READMEs. |
+| `<rembg's python> -I -B tests/test_worker.py` | Cutout and finishing, no GPU or model needed. |
+| `node tests/e2e-studio.mjs <empty-folder> <acabamento\|edicao>` | Finishing, formats, brush and versions in the real app. The two parts can run at the same time. |
 | `node tests/e2e.mjs <empty-folder>` | End-to-end tests. Pass a packaged `.exe` as a second argument to test it. |
 | `node tests/unit.mjs` | Update rules (no GPU needed). |
 | `node tests/update-e2e.mjs <empty-folder> release <next-portable.exe>` | Updater tests on packaged builds. Build the second portable with `node scripts/dist.mjs --app-version=1.2.0 --output=release-next --targets=portable`. |

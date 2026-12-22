@@ -197,6 +197,14 @@ export class Worker extends EventEmitter {
     this.write({ cmd: 'process', ...job })
   }
 
+  /** Adianta o carregamento do modelo; sem resposta e sem erro para o usuario. */
+  warm(model: string, device: string) {
+    if (this.status.state !== 'ready') return
+    try {
+      this.write({ cmd: 'warm', model, device })
+    } catch {}
+  }
+
   /** Interrompe o processamento atual matando o processo; ele reinicia sozinho. */
   abortCurrent() {
     if (!this.proc) return

@@ -5,6 +5,67 @@ export type PreviewMode = 'compare' | 'result' | 'original'
 export type Theme = 'dark' | 'light' | 'system'
 export type DevicePref = 'auto' | 'cpu'
 
+export type ExportFormat = 'png' | 'webp' | 'jpg'
+
+/** Pincelada em coordenadas da imagem original: pts = [x, y, x, y, ...] */
+export interface Stroke {
+  mode: 'erase' | 'restore'
+  r: number
+  hard: number
+  pts: number[]
+}
+
+export type Ratio = 'free' | '1:1' | '4:5' | '3:4' | '2:3' | '9:16' | '5:4' | '4:3' | '3:2' | '16:9'
+export type BackgroundType = 'none' | 'color' | 'gradient' | 'image' | 'blur'
+
+/** Acabamento aplicado por cima do recorte. Nunca altera o recorte guardado. */
+export interface Finish {
+  /** pixels da imagem original */
+  edge: { shift: number; feather: number }
+  background: { type: BackgroundType; color: string; color2: string; angle: number; image: string | null; blur: number }
+  /** opacidade em %; desfoque e posicao relativos ao tamanho do objeto */
+  shadow: { opacity: number; blur: number; x: number; y: number; color: string }
+  outline: { width: number; color: string }
+  crop: { mode: 'original' | 'subject'; margin: number; ratio: Ratio }
+  /** lado maior do arquivo final em pixels; 0 = tamanho natural */
+  side: number
+}
+
+export const DEFAULT_FINISH: Finish = {
+  edge: { shift: 0, feather: 0 },
+  background: { type: 'none', color: '#ffffff', color2: '#c9d3e6', angle: 0, image: null, blur: 30 },
+  shadow: { opacity: 0, blur: 25, x: 0, y: 15, color: '#000000' },
+  outline: { width: 0, color: '#ffffff' },
+  crop: { mode: 'original', margin: 0, ratio: 'free' },
+  side: 0,
+}
+
+/** true quando o acabamento muda o tamanho ou o enquadramento */
+export const reframes = (f: Finish) => f.crop.mode !== 'original' || f.crop.margin > 0 || f.crop.ratio !== 'free'
+
+export const isPlainFinish = (f: Finish) =>
+  !f.edge.shift && !f.edge.feather && f.background.type === 'none' && !f.shadow.opacity && !f.outline.width && !f.side && !reframes(f)
+
+/** cutout: recorte editavel; mask: so a mascara; flat: arquivo ja finalizado */
+export type ResultKind = 'cutout' | 'mask' | 'flat'
+
+export interface Version {
+  id: string
+  path: string
+  thumbPath: string
+  thumbUrl: string
+  model: string
+  width: number
+  height: number
+  timeMs: number
+  inferMs: number
+  device: 'gpu' | 'cpu'
+  kind: ResultKind
+}
+
+/** nitidez da previa do acabamento */
+export type PreviewLevel = 'thumb' | 'screen' | 'full'
+
 export interface ProcessOptions {
   alphaMatting: boolean
   fgThreshold: number
@@ -23,7 +84,7 @@ export const DEFAULT_OPTIONS: ProcessOptions = {
   bgThreshold: 10,
   erodeSize: 10,
   postProcessMask: false,
-  decontaminate: false,
+  decontaminate: true,
   onlyMask: false,
   vitmatte: false,
   vitmatteModel: 'small-distinctions-646',
@@ -43,6 +104,12 @@ export interface Settings {
   pythonPath: string | null
   /** o usuario leu o aviso de licenca do modelo BRIA */
   briaAck: boolean
+  /** acabamento das proximas imagens */
+  finish: Finish
+  exportFormat: ExportFormat
+  exportQuality: number
+  /** carregar o modelo assim que uma imagem entra */
+  warmUp: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,6 +125,10 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
   pythonPath: null,
   briaAck: false,
+  finish: DEFAULT_FINISH,
+  exportFormat: 'png',
+  exportQuality: 92,
+  warmUp: true,
 }
 
 export type ItemStatus =
@@ -102,7 +173,24 @@ export interface Item {
   outputName: string | null
   addedAt: number
   historyId: string | null
+  kind: ResultKind | null
+  finish: Finish
+  strokes: Stroke[]
+  /** previa com acabamento; null = o recorte puro e o resultado final */
+  finalUrl: string | null
+  finalWidth: number | null
+  finalHeight: number | null
+  finalLevel: PreviewLevel | null
+  rendering: boolean
+  renderError: string | null
+  versions: Version[]
+  versionId: string | null
+  /** veio da area de transferencia: o "original" e temporario */
+  pasted: boolean
 }
+
+export const isEditable = (i: Item) =>
+  i.status === 'done' && i.kind === 'cutout' && i.resultWidth === i.width && i.resultHeight === i.height
 
 export interface HistoryEntry {
   id: string
@@ -117,6 +205,7 @@ export interface HistoryEntry {
   height: number | null
   device: 'gpu' | 'cpu' | null
   timeMs: number | null
+  kind?: ResultKind
   originalExists?: boolean
   resultExists?: boolean
 }
@@ -245,6 +334,15 @@ export interface Api {
   clearItems(): Promise<void>
   process(ids: string[], opts?: { model?: string; options?: ProcessOptions }): Promise<boolean>
   cancel(ids: string[] | 'all'): Promise<void>
+  setFinish(id: string, finish: Finish): Promise<void>
+  setStrokes(id: string, strokes: Stroke[]): Promise<void>
+  /** copia o acabamento desta imagem (sem as pinceladas) para as outras */
+  applyFinishToAll(id: string): Promise<number>
+  requestPreview(id: string, level: PreviewLevel): Promise<void>
+  useVersion(id: string, versionId: string): Promise<void>
+  chooseBackground(): Promise<string | null>
+  copyResult(id: string): Promise<boolean>
+  pasteImage(): Promise<{ added: number; rejected: string[] }>
   saveOne(id: string): Promise<string | null>
   saveMany(ids: string[], opts: { dir?: string; policy?: ConflictPolicy; askDir?: boolean }): Promise<SaveManyResult>
   chooseFolder(current?: string | null): Promise<string | null>

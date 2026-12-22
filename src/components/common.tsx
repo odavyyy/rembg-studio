@@ -14,7 +14,7 @@ const STAGES: Record<Exclude<Stage, null>, string> = {
   loading: 'Carregando modelo…',
   inferring: 'Removendo fundo…',
   refining: 'Refinando bordas…',
-  saving: 'Gravando PNG…',
+  saving: 'Gravando recorte…',
 }
 export const stageText = (i: Item) => (i.stage ? STAGES[i.stage] : 'Processando…')
 
@@ -89,15 +89,15 @@ export function Toggle({ checked, onChange, title, hint, testId }: { checked: bo
   )
 }
 
-function Slider({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+export function Slider({ label, hint, value, min, max, step = 1, unit = '', onChange, testId }: { label: string; hint?: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; testId?: string }) {
   return (
     <div>
       <div className="flex justify-between font-medium">
         <span>{label}</span>
-        <span className="tabular-nums text-muted">{value}</span>
+        <span className="tabular-nums text-muted">{String(value).replace('.', ',')}{unit}</span>
       </div>
-      <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
-      <div className="text-xs leading-snug text-muted">{hint}</div>
+      <input data-testid={testId} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
+      {hint && <div className="text-xs leading-snug text-muted">{hint}</div>}
     </div>
   )
 }
@@ -144,10 +144,20 @@ export function AdvancedFields({ value, onChange }: { value: ProcessOptions; onC
       )}
       <Toggle title="Limpar a máscara" hint="Remove pontinhos soltos e alisa o contorno. As bordas ficam mais duras." checked={value.postProcessMask} onChange={(v) => up({ postProcessMask: v })} />
       {!matting && (
-        <Toggle title="Remover halo colorido" hint="Tira a cor do fundo antigo que sobra nas bordas suaves." checked={value.decontaminate} onChange={(v) => up({ decontaminate: v })} />
+        <Toggle title="Corrigir a cor das bordas" hint="Tira a cor do fundo antigo que sobra no contorno. Recomendado." checked={value.decontaminate} onChange={(v) => up({ decontaminate: v })} />
       )}
       <Toggle title="Exportar só a máscara" hint="Gera uma imagem em preto e branco (sem transparência), útil em editores." checked={value.onlyMask} onChange={(v) => up({ onlyMask: v })} />
     </div>
+  )
+}
+
+/** Grupo de controles dos paineis laterais. */
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 border-t border-line pt-4 first:border-0 first:pt-0">
+      <h2 className="font-semibold">{title}</h2>
+      {children}
+    </section>
   )
 }
 

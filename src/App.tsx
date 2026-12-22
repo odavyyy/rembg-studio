@@ -7,7 +7,7 @@ import { Recents } from './pages/Recents'
 import { SettingsPage } from './pages/Settings'
 import { Workspace } from './pages/Workspace'
 import { modelMeta } from './models'
-import { addFiles, addFromDialog, go, init, isBusy, processIds, saveMany, saveOne, useStore, type Page } from './state'
+import { addFiles, addFromDialog, api, brushing, copyResult, go, init, isBusy, pasteImage, processIds, redo, saveMany, saveOne, setBrush, step, undo, useStore, type Page } from './state'
 
 const NAV: [Page, string, typeof ImageIcon][] = [
   ['workspace', 'Workspace', ImageIcon],
@@ -37,7 +37,7 @@ function DeviceStatus() {
 
   const state = worker.state === 'error' ? 'Veja o diagnóstico' : worker.state !== 'ready' ? 'Iniciando rembg…' : processing ? 'Processando…' : 'Pronto'
   return (
-    <button data-testid="device-status" onClick={() => go('settings')} className="card m-2 cursor-pointer p-2.5 text-left transition-colors hover:bg-hover" title={`${gpu?.name ?? ''}\nModelo: ${worker.loadedModel ?? model}`}>
+    <button data-testid="device-status" onClick={() => go('settings')} className="card m-2 w-[calc(100%-1rem)] cursor-pointer p-2.5 text-left transition-colors hover:bg-hover" title={`${gpu?.name ?? ''}\nModelo: ${worker.loadedModel ?? model}`}>
       <div className="flex items-center gap-2 font-medium"><span className={`h-2 w-2 shrink-0 rounded-full ${color} ${processing ? 'animate-pulse' : ''}`} />{device}</div>
       {gpu?.name && <div className="truncate text-xs text-muted">{gpu.name.replace('NVIDIA GeForce ', '')}</div>}
       <div className="truncate text-xs text-muted">{modelMeta(model).label}</div>
@@ -123,19 +123,49 @@ export function App() {
       void addFiles([...(e.dataTransfer?.files ?? [])])
     }
     const key = (e: KeyboardEvent) => {
-      if (!e.ctrlKey) return
-      const { currentId, items } = useStore.getState()
+      const s = useStore.getState()
+      const { currentId, items } = s
       const item = items.find((i) => i.id === currentId)
-      if (e.key.toLowerCase() === 'o') { e.preventDefault(); void addFromDialog() }
+      const el = e.target as HTMLElement
+      const typing = !!el.closest('input:not([type=range]):not([type=checkbox]), textarea, select')
+      const k = e.key.toLowerCase()
+      if (!e.ctrlKey) {
+        if (e.altKey || typing || s.page !== 'workspace' || s.conflict) return
+        const { mode, size } = s.brush
+        if ((k === 'arrowleft' || k === 'arrowright') && !el.closest('input, [role=slider]')) step(k === 'arrowleft' ? -1 : 1)
+        else if (!brushing(s, item)) return
+        else if (k === 'x') setBrush({ mode: mode === 'erase' ? 'restore' : 'erase' })
+        else if (k === '[') setBrush({ size: Math.max(1, size - 4) })
+        else if (k === ']') setBrush({ size: Math.min(100, size + 4) })
+        return
+      }
+      if (k === 'z' || k === 'y') {
+        if (typing || !item || !brushing(s, item)) return
+        e.preventDefault()
+        if (k === 'y' || e.shiftKey) redo(item.id)
+        else undo(item.id)
+      }
+      else if (k === 'c' && !typing && s.page === 'workspace' && item?.status === 'done' && !getSelection()?.toString()) { e.preventDefault(); void copyResult(item.id) }
+      else if (e.key.toLowerCase() === 'o') { e.preventDefault(); void addFromDialog() }
       else if (e.key === 'Enter' && item) { e.preventDefault(); void processIds([item.id]) }
       else if (e.key.toLowerCase() === 's' && item?.status === 'done') { e.preventDefault(); void saveOne(item.id) }
     }
+    // arquivos copiados no Explorador entram pelo caminho; o resto e lido como imagem
+    const paste = (e: ClipboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea')) return
+      e.preventDefault()
+      const files = [...(e.clipboardData?.files ?? [])]
+      if (files.some((f) => api().pathForFile(f))) void addFiles(files)
+      else void pasteImage()
+    }
+    window.addEventListener('paste', paste)
     window.addEventListener('dragenter', enter)
     window.addEventListener('dragover', over)
     window.addEventListener('dragleave', leave)
     window.addEventListener('drop', drop)
     window.addEventListener('keydown', key)
     return () => {
+      window.removeEventListener('paste', paste)
       window.removeEventListener('dragenter', enter)
       window.removeEventListener('dragover', over)
       window.removeEventListener('dragleave', leave)

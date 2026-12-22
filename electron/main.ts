@@ -1,15 +1,15 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell, type OpenDialogOptions } from 'electron'
 import { existsSync, statSync } from 'node:fs'
-import { dirname, extname, isAbsolute, join, resolve } from 'node:path'
+import { extname, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { detectPython, queryNvidiaSmi, Worker } from './worker'
-import { Studio, INPUT_EXTS } from './studio'
+import { formatOf, Studio, INPUT_EXTS } from './studio'
 import { buildName, uniquePath } from './naming'
-import { isModelName } from './store'
+import { EXPORT_FORMATS, isModelName } from './store'
 import { Updater } from './updater'
 import { DOC_FILES, LINKS } from './docs'
-import type { ConflictPolicy, EnvInfo, GpuInfo, InitialState, Settings } from '../shared/types'
-import { readFile } from 'node:fs/promises'
+import type { ConflictPolicy, EnvInfo, GpuInfo, InitialState, PreviewLevel, Settings } from '../shared/types'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 
 const DEV_URL = app.isPackaged ? undefined : process.env.REMBG_STUDIO_DEV_URL
 // usado pelos testes para nao tocar nas configuracoes reais
@@ -24,6 +24,8 @@ let worker: Worker
 let studio: Studio
 let envCache: EnvInfo | null = null
 let updater: Updater
+/** o usuario ja confirmou, ou o atualizador ja avisou */
+let closing = false
 
 /** Aviso unico de licenca antes do primeiro uso ou download do modelo BRIA. */
 async function allowModel(model: string): Promise<boolean> {
@@ -78,6 +80,29 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   if (DEV_URL) void win.loadURL(DEV_URL)
   else void win.loadFile(join(__dirname, '..', 'dist', 'index.html'))
+  win.on('close', (e) => {
+    const unsaved = studio.unsavedResults()
+    const busy = studio.isBusy()
+    if (closing || (!unsaved && !busy)) return
+    e.preventDefault()
+    void dialog
+      .showMessageBox(win!, {
+        type: 'warning',
+        title: 'Fechar o Rembg Studio',
+        message: busy ? 'Ainda há imagens sendo processadas ou salvas.' : unsaved === 1 ? '1 resultado ainda não foi salvo.' : `${unsaved} resultados ainda não foram salvos.`,
+        detail: 'Se fechar agora, o que não foi salvo se perde. Suas imagens originais não são afetadas.',
+        buttons: ['Fechar mesmo assim', 'Voltar'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      })
+      .then((r) => {
+        if (r.response !== 0) return
+        closing = true
+        app.quit()
+      })
+  })
+  win.on('focus', () => win?.flashFrame(false))
   win.on('closed', () => (win = null))
 }
 
@@ -152,25 +177,64 @@ function registerIpc() {
     return true
   })
   h('cancel', (ids: unknown) => studio.cancel(ids === 'all' ? 'all' : strings(ids)))
+  h('setFinish', (id: unknown, finish: unknown) => studio.setFinish(String(id), finish))
+  h('setStrokes', (id: unknown, strokes: unknown) => studio.setStrokes(String(id), strokes))
+  h('applyFinishToAll', (id: unknown) => studio.applyFinishToAll(String(id)))
+  h('requestPreview', (id: unknown, level: unknown) => studio.requestPreview(String(id), level as PreviewLevel))
+  h('useVersion', (id: unknown, versionId: unknown) => studio.useVersion(String(id), String(versionId)))
+  // o caminho do fundo so entra por este seletor; a interface nao pode informar um
+  h('chooseBackground', async () => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: 'Escolher imagem de fundo',
+      properties: ['openFile'],
+      filters: [{ name: 'Imagens', extensions: [...INPUT_EXTS].map((e) => e.slice(1)) }],
+    })
+    const p = r.canceled ? null : r.filePaths[0]
+    if (!p || !INPUT_EXTS.has(extname(p).toLowerCase())) return null
+    studio.allowBackground(p)
+    return p
+  })
+  h('copyResult', async (id: unknown) => {
+    const item = studio.items.find((i) => i.id === id)
+    if (!item || item.status !== 'done') return false
+    const file = await studio.finalFile(item, 'png')
+    try {
+      const png = new Blob([await readFile(file.path)], { type: 'image/png' })
+      await clipboard.write([new ClipboardItem({ 'image/png': png })])
+    } finally {
+      if (file.temporary) await rm(file.path, { force: true })
+    }
+    return true
+  })
+  h('pasteImage', async () => {
+    const entry = (await clipboard.read()).find((i) => i.types.includes('image/png'))
+    if (!entry) return { added: 0, rejected: [] }
+    const path = studio.pastedPath()
+    await writeFile(path, Buffer.from(await (await entry.getType('image/png')).arrayBuffer()))
+    return studio.addPaths([path])
+  })
   h('renameItem', (id: string, name: unknown) => studio.renameItem(id, String(name ?? '')))
 
   h('saveOne', async (id: string) => {
     const item = studio.items.find((i) => i.id === id)
     if (!item || item.status !== 'done') return null
-    const dir = studio.settings.outputDir ?? dirname(item.path)
-    let defaultPath = uniquePath(dir, studio.outputBase(item))
+    const { exportFormat } = studio.settings
+    const names = { png: 'PNG', webp: 'WebP', jpg: 'JPEG' }
+    // o formato escolhido vem primeiro; trocar a extensao no dialogo troca o formato
+    const filters = [exportFormat, ...EXPORT_FORMATS.filter((f) => f !== exportFormat)].map((f) => ({ name: names[f], extensions: f === 'jpg' ? ['jpg', 'jpeg'] : [f] }))
+    let defaultPath = uniquePath(studio.saveDir(item), studio.outputBase(item), exportFormat)
     for (;;) {
       // o dialogo nativo do Windows pede confirmacao antes de sobrescrever
       const r = await dialog.showSaveDialog(win!, {
-        title: 'Salvar PNG',
+        title: 'Salvar imagem',
         defaultPath,
-        filters: [{ name: 'PNG', extensions: ['png'] }],
+        filters,
         properties: ['showOverwriteConfirmation'],
       })
       if (r.canceled || !r.filePath) return null
       let target = r.filePath
-      if (extname(target).toLowerCase() !== '.png') {
-        target += '.png'
+      if (!formatOf(target)) {
+        target += `.${exportFormat}`
         if (existsSync(target)) {
           defaultPath = target
           continue // pede confirmacao com o nome final
@@ -258,7 +322,7 @@ function registerIpc() {
   h('openLink', async (id: string) => {
     if (Object.hasOwn(LINKS, id)) await shell.openExternal(LINKS[id as keyof typeof LINKS])
   })
-  h('namePreview', (pattern: string) => `${buildName(String(pattern ?? ''), 'imagem.jpg', studio.settings.defaultModel, 1)}.png`)
+  h('namePreview', (pattern: string) => `${buildName(String(pattern ?? ''), 'imagem.jpg', studio.settings.defaultModel, 1)}.${studio.settings.exportFormat}`)
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -277,7 +341,7 @@ if (!app.requestSingleInstanceLock()) {
       ? join(process.resourcesPath, 'python', 'worker.py')
       : join(app.getAppPath(), 'python', 'worker.py')
     worker = new Worker(script, async () => studio.settings.pythonPath ?? (await detectPython()))
-    studio = new Studio(app.getPath('userData'), worker)
+    studio = new Studio(app.getPath('userData'), worker, app.getPath('pictures'))
     nativeTheme.themeSource = studio.settings.theme
 
     protocol.handle('rbs', async (request) => {
@@ -292,14 +356,32 @@ if (!app.requestSingleInstanceLock()) {
     studio.on('stats', (v) => send('stats', v))
     studio.on('toast', (v) => send('toast', v))
     studio.on('settings', (v) => send('settings', v))
+    studio.on('queue', ({ left, total }: { left: number; total: number }) => {
+      if (!win || win.isDestroyed()) return
+      win.setProgressBar(left ? Math.max(0.02, 1 - left / total) : -1)
+      if (left || total < 2 || win.isFocused()) return
+      win.flashFrame(true)
+      if (!Notification.isSupported()) return
+      const failed = studio.items.filter((i) => i.status === 'error').length
+      const n = new Notification({ title: 'Lote concluído', body: failed ? `${total} imagens processadas, ${failed} com erro.` : `${total} imagens processadas.`, silent: true })
+      n.on('click', () => win?.focus())
+      n.show()
+    })
     worker.on('status', (v) => send('worker', v))
 
     updater = new Updater(app.getPath('userData'), {
       window: () => win,
       isBusy: () => studio.isBusy(),
       unsavedResults: () => studio.unsavedResults(),
-      stopWorker: () => worker.stopAndWait(),
-      resumeWorker: () => void worker.resume(),
+      allowClose: () => (closing = true),
+      stopWorker: () => {
+        closing = true // o atualizador ja perguntou sobre resultados nao salvos
+        return worker.stopAndWait()
+      },
+      resumeWorker: () => {
+        closing = false
+        void worker.resume()
+      },
     })
     updater.on('state', (v) => send('update', v))
 

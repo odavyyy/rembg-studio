@@ -3,6 +3,7 @@ import type {
   Api,
   ConflictPolicy,
   EnvInfo,
+  Finish,
   GpuInfo,
   HistoryEntry,
   InitialState,
@@ -10,11 +11,12 @@ import type {
   ModelStats,
   ProcessOptions,
   Settings,
+  Stroke,
   Toast,
   UpdateState,
   WorkerStatus,
 } from '../shared/types'
-import { DEFAULT_SETTINGS } from '../shared/types'
+import { DEFAULT_SETTINGS, isEditable } from '../shared/types'
 
 declare global {
   interface Window {
@@ -22,6 +24,7 @@ declare global {
   }
 }
 
+export type Tab = 'cut' | 'retouch' | 'finish'
 export type Page = 'workspace' | 'batch' | 'recents' | 'models' | 'settings' | 'about'
 
 interface Conflict {
@@ -52,6 +55,11 @@ interface State {
   toasts: (Toast & { id: number })[]
   conflict: Conflict | null
   update: UpdateState | null
+  tab: Tab
+  /** size: 1 a 100, relativo a imagem */
+  brush: { mode: Stroke['mode']; size: number; hard: number }
+  /** pinceladas desfeitas, por imagem */
+  redo: Record<string, Stroke[]>
 }
 
 export const useStore = create<State>(() => ({
@@ -74,6 +82,9 @@ export const useStore = create<State>(() => ({
   toasts: [],
   conflict: null,
   update: null,
+  tab: 'cut',
+  brush: { mode: 'erase', size: 30, hard: 0.7 },
+  redo: {},
 }))
 
 const set = useStore.setState
@@ -113,7 +124,8 @@ export async function init() {
   const a = api()
   a.onItems(withItems)
   a.onItemPatch((item) =>
-    set((s) => ({ items: s.items.map((i) => (i.id === item.id ? item : i)) })),
+    // enquanto uma edicao local nao foi confirmada, ela vale mais que o eco antigo
+    set((s) => ({ items: s.items.map((i) => (i.id === item.id ? { ...item, ...unconfirmed.get(item.id)?.edit } : i)) })),
   )
   a.onHistory((history) => set({ history }))
   a.onStats((stats) => set({ stats }))
@@ -179,6 +191,85 @@ function focusNew(before: Set<string>, added: number) {
   else if (get().page !== 'batch') set({ page: 'workspace' })
 }
 
+/** Imagem colada (captura de tela, navegador, editor). */
+export async function pasteImage() {
+  const before = new Set(get().items.map((i) => i.id))
+  try {
+    const r = await api().pasteImage()
+    if (!r.added) return toast('info', 'Não há imagem na área de transferência.')
+    reportAdd(r)
+    focusNew(before, r.added)
+  } catch (e) {
+    toast('error', errorText(e))
+  }
+}
+
+export async function copyResult(id: string) {
+  try {
+    if (await api().copyResult(id)) toast('success', 'Imagem copiada. Cole onde quiser.')
+  } catch (e) {
+    toast('error', errorText(e))
+  }
+}
+
+// ---------------- edicoes (resposta imediata na tela, confirmada pelo processo principal) ----------------
+type Edit = Partial<Pick<Item, 'finish' | 'strokes'>>
+const unconfirmed = new Map<string, { edit: Edit; seq: number }>()
+let editSeq = 0
+
+async function editItem(id: string, edit: Edit, send: () => Promise<void>) {
+  const item = get().items.find((i) => i.id === id)
+  if (edit.finish && JSON.stringify(edit.finish) === JSON.stringify(item?.finish)) return
+  const seq = ++editSeq
+  unconfirmed.set(id, { edit: { ...unconfirmed.get(id)?.edit, ...edit }, seq })
+  set((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, ...edit, savedPath: null } : i)) }))
+  try {
+    await send()
+  } finally {
+    if (unconfirmed.get(id)?.seq === seq) unconfirmed.delete(id)
+  }
+}
+
+export const setFinish = (id: string, finish: Finish) => editItem(id, { finish }, () => api().setFinish(id, finish))
+
+const setStrokes = (id: string, strokes: Stroke[], redo: Stroke[]) => {
+  set((s) => ({ redo: { ...s.redo, [id]: redo } }))
+  return editItem(id, { strokes }, () => api().setStrokes(id, strokes))
+}
+const current = (id: string) => get().items.find((i) => i.id === id)
+
+export function commitStroke(id: string, stroke: Stroke) {
+  const item = current(id)
+  if (item && stroke.pts.length) void setStrokes(id, [...item.strokes, stroke], [])
+}
+export function undo(id: string) {
+  const item = current(id)
+  if (item?.strokes.length) void setStrokes(id, item.strokes.slice(0, -1), [...(get().redo[id] ?? []), item.strokes.at(-1)!])
+}
+export function redo(id: string) {
+  const item = current(id)
+  const stack = get().redo[id] ?? []
+  if (item && stack.length) void setStrokes(id, [...item.strokes, stack.at(-1)!], stack.slice(0, -1))
+}
+/** tudo volta com Refazer */
+export function clearStrokes(id: string) {
+  const item = current(id)
+  if (item?.strokes.length) void setStrokes(id, [], [...item.strokes].reverse())
+}
+
+export const setBrush = (patch: Partial<State['brush']>) => set((s) => ({ brush: { ...s.brush, ...patch } }))
+/** raio em pixels da imagem; a curva da mais precisao aos pinceis pequenos */
+export const brushRadius = (size: number, w: number, h: number) => Math.max(1, Math.max(w, h) * 0.15 * (size / 100) ** 2)
+
+export const brushing = (s: State, item: Item | undefined) => s.tab === 'retouch' && s.page === 'workspace' && !!item && isEditable(item)
+
+/** imagem anterior ou seguinte na fila */
+export function step(delta: number) {
+  const { items, currentId } = get()
+  const next = items[items.findIndex((i) => i.id === currentId) + delta]
+  if (next) set({ currentId: next.id })
+}
+
 export const isBusy = (i: Item) => i.status === 'queued' || i.status === 'processing'
 export const canProcess = (i: Item) => !isBusy(i) && i.status !== 'invalid'
 
@@ -216,7 +307,7 @@ export async function saveMany(ids: string[], opts: { dir?: string; policy?: Con
       set({ conflict: { ids, dir: r.needsDecision.dir, names: r.needsDecision.conflicts } })
       return
     }
-    if (r.saved.length) toast('success', `${r.saved.length} PNG salvo(s) em ${r.dir}`)
+    if (r.saved.length) toast('success', `${r.saved.length === 1 ? '1 imagem salva' : `${r.saved.length} imagens salvas`} em ${r.dir}`)
     if (r.skipped.length) toast('info', `${r.skipped.length} arquivo(s) existente(s) foram pulados`)
     if (r.failed.length) toast('error', `${r.failed.length} falha(s): ${r.failed[0].error}`)
   } catch (e) {

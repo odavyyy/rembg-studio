@@ -6,7 +6,7 @@ const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i
 
 export function sanitizeName(name: string): string {
   let n = name
-    .replace(/\.png$/i, '')
+    .replace(/\.(png|webp|jpe?g)$/i, '')
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
     .replace(/[. ]+$/g, '')
     .trim()
@@ -29,10 +29,10 @@ export function buildName(pattern: string, original: string, model: string, inde
 export const pathKey = (p: string) => resolve(p).toLowerCase()
 
 /** Caminho livre: acrescenta (2), (3)... enquanto existir ou estiver reservado. */
-export function uniquePath(dir: string, base: string, taken: Set<string> = new Set()): string {
-  let candidate = join(dir, `${base}.png`)
+export function uniquePath(dir: string, base: string, ext: string, taken: Set<string> = new Set()): string {
+  let candidate = join(dir, `${base}.${ext}`)
   for (let i = 2; existsSync(candidate) || taken.has(pathKey(candidate)); i++) {
-    candidate = join(dir, `${base} (${i}).png`)
+    candidate = join(dir, `${base} (${i}).${ext}`)
   }
   return candidate
 }

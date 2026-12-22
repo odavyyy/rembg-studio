@@ -55,9 +55,13 @@ Em `%APPDATA%\Rembg Studio`:
 - histórico: nomes e **caminhos** das imagens, caminhos dos resultados salvos, modelo, data e tempo;
 - **miniaturas dos resultados** do histórico, que podem mostrar pessoas ou informações das suas imagens;
 - tempos médios por modelo;
-- cache temporário de resultados (apagado na próxima abertura);
+- cache temporário de resultados e de imagens coladas (apagado na próxima abertura);
+- o caminho da imagem de fundo, se você usar uma como acabamento das próximas imagens;
 - pasta temporária de atualização (apagada ao abrir o app, ao verificar de novo ou após falha/cancelamento);
 - arquivos internos do Electron/Chromium.
+
+A área de transferência só é lida quando você cola uma imagem no app, e só é alterada quando você copia um
+resultado.
 
 O app não cifra esses arquivos. Quem tiver acesso à sua conta do Windows pode lê-los. Os modelos ficam à parte, em
 `%USERPROFILE%\.rembg\models`.
@@ -123,8 +127,10 @@ rembg's Python code. With the update check triggered, only the `api.github.com` 
 packet capture and does not cover every model or component version.
 
 **Stored locally** in `%APPDATA%\Rembg Studio`, unencrypted: settings, history (image names and paths), thumbnails of
-results, per-model timings, temporary results and update files, and Electron's own files. Clear the history in the
+results, per-model timings, the path of a background image set as default, temporary results, pasted images and
+update files, and Electron's own files. Clear the history in the
 app or delete the folder. Uninstalling does not delete it. No cookies or tracking.
+The clipboard is read only when you paste an image and changed only when you copy a result.
 
 **Contact:** [GitHub Issues](https://github.com/odavyyy/rembg-studio/issues) (public). A private contact channel is
 not available yet.

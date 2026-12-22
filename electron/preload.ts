@@ -13,7 +13,8 @@ const names = [
   'getInitialState', 'setSettings', 'addPaths', 'addFromDialog', 'removeItems', 'clearItems', 'process', 'cancel',
   'renameItem', 'saveOne', 'saveMany', 'chooseFolder', 'choosePython', 'reveal', 'openPath', 'historyRemove',
   'historyClear', 'historyOpen', 'getEnv', 'gpuInfo', 'gpuTest', 'downloadModel', 'restartWorker', 'namePreview',
-  'updateState', 'updateCheck', 'updateDownload', 'updateCancel', 'updateInstall', 'readDoc', 'openLink',
+  'updateState', 'updateCheck', 'updateDownload', 'updateCancel', 'updateInstall', 'readDoc', 'openLink', 'setFinish', 'setStrokes', 'applyFinishToAll',
+  'requestPreview', 'useVersion', 'chooseBackground', 'copyResult', 'pasteImage',
 ]
 
 const api = {

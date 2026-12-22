@@ -16,6 +16,10 @@ export function Batch() {
   const targets = processTargets(items)
   const runItems = items.filter((i) => run.includes(i.id))
   const finished = runItems.filter((i) => !isBusy(i)).length
+  // estimativa pelo ritmo das que ja terminaram neste lote
+  const timed = runItems.filter((i) => i.status === 'done' && i.timeMs)
+  const left = runItems.filter(isBusy).length
+  const eta = timed.length && left ? (timed.reduce((a, i) => a + i.timeMs!, 0) / timed.length) * left : null
   const count = (st: string) => items.filter((i) => i.status === st).length
   const toggle = (id: string) => useStore.setState({ checked: checked.includes(id) ? checked.filter((c) => c !== id) : [...checked, id] })
   const chooseDir = async () => {
@@ -54,7 +58,7 @@ export function Batch() {
         {runItems.length > 0 && (
           <div data-testid="progress">
             <div className="mb-1 flex justify-between text-xs text-muted">
-              <span>{busy.length ? `Processando ${Math.min(finished + 1, runItems.length)} de ${runItems.length} — uma por vez` : `Fila concluída: ${finished} de ${runItems.length}`}</span>
+              <span>{busy.length ? `Processando ${Math.min(finished + 1, runItems.length)} de ${runItems.length}${eta ? `, faltam cerca de ${eta < 60_000 ? `${Math.max(1, Math.round(eta / 1000))} s` : `${Math.round(eta / 60_000)} min`}` : ''}` : `Fila concluída: ${finished} de ${runItems.length}`}</span>
               <span>{count('done')} concluídas · {count('error') + count('invalid')} com erro · {count('cancelled')} canceladas</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent transition-all duration-300" style={{ width: `${(finished / runItems.length) * 100}%` }} /></div>
@@ -65,7 +69,7 @@ export function Batch() {
       {!items.length ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted">
           <Layers size={34} />
-          <p>Arraste dezenas de imagens (ou uma pasta) para montar a fila.</p>
+          <p>Arraste dezenas de imagens, ou uma pasta, para montar a fila.</p>
           <button className="btn btn-primary" onClick={() => void addFromDialog()}>Selecionar arquivos</button>
         </div>
       ) : (
@@ -97,7 +101,7 @@ export function Batch() {
                       ) : (
                         <button className="btn btn-ghost btn-icon" title={i.status === 'done' ? 'Reprocessar com o modelo escolhido' : 'Processar'} disabled={!canProcess(i)} onClick={() => void processIds([i.id])}>{i.status === 'done' ? <RotateCcw size={14} /> : <Play size={14} />}</button>
                       )}
-                      <button className="btn btn-ghost btn-icon" title="Salvar PNG" disabled={i.status !== 'done'} onClick={() => void saveOne(i.id)}><Download size={14} /></button>
+                      <button className="btn btn-ghost btn-icon" title="Salvar imagem" disabled={i.status !== 'done'} onClick={() => void saveOne(i.id)}><Download size={14} /></button>
                       <button className="btn btn-ghost btn-icon" title="Remover da fila (não apaga o arquivo)" onClick={() => void api().removeItems([i.id])}><X size={14} /></button>
                     </div>
                   </td>
