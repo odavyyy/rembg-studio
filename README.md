@@ -10,13 +10,13 @@
 
 <!-- botoes:inicio (gerado por scripts/botoes.mjs) -->
 <p align="center">
-  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.1.0/RembgStudio-Setup-1.1.0.exe"><img src="docs/botoes/baixar-principal.svg" alt="Baixar o instalador (v1.1.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-Setup-1.2.0.exe"><img src="docs/botoes/baixar-principal.svg" alt="Baixar o instalador (v1.2.0)" width="330"></a>
   &nbsp;&nbsp;
-  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.1.0/RembgStudio-1.1.0-portatil.exe"><img src="docs/botoes/baixar-secundario.svg" alt="Baixar a versão portátil (v1.1.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-1.2.0-portatil.exe"><img src="docs/botoes/baixar-secundario.svg" alt="Baixar a versão portátil (v1.2.0)" width="330"></a>
 </p>
 
 <p align="center">
-  Windows 64 bits · precisa do <a href="#instalação">rembg instalado</a> · sem assinatura digital · estes dois .exe ainda não foram testados (<a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.1.0/RembgStudio-1.1.0-win-x64.zip">o .zip, 147 MB, foi</a>) · <a href="../../releases/latest">todas as versões</a>
+  Windows 64 bits · precisa do <a href="#instalação">rembg instalado</a> · sem assinatura digital · <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-1.2.0-win-x64.zip">versão em .zip (147 MB)</a> · <a href="../../releases/latest">todas as versões</a>
 </p>
 <!-- botoes:fim -->
 
@@ -31,9 +31,6 @@ PNG, WebP ou JPG. As imagens são processadas no seu computador e não são envi
 > **A interface do app é em português.**
 >
 > **O rembg não vem junto.** Você o [instala uma vez](#instalação), e o app o encontra e usa.
-
-> **Este texto descreve o código deste repositório, que ainda não saiu numa release.** Os downloads acima são da 1.1.0, que
-> não tem o acabamento, o pincel, as versões nem os formatos WebP e JPG.
 
 ## Funcionalidades
 
@@ -110,17 +107,17 @@ uv tool install "rembg[cpu,cli]==2.0.88" --python 3.12
 
 Use os botões no topo ou a página de [Releases](../../releases).
 
-| Arquivo | O que é | O arquivo publicado foi testado? |
+| Arquivo | O que é | Teste automático do arquivo publicado |
 |---|---|---|
-| `RembgStudio-Setup-1.1.0.exe` | Instalador (por usuário; você escolhe a pasta). | **Não** |
-| `RembgStudio-1.1.0-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Não** |
-| `RembgStudio-1.1.0-win-x64.zip` | Extraia onde quiser e abra o `Rembg Studio.exe`. | **Sim** |
+| `RembgStudio-Setup-1.2.0.exe` | Instalador (por usuário; você escolhe a pasta). | Instala, abre e desinstala |
+| `RembgStudio-1.2.0-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | Abre |
+| `RembgStudio-1.2.0-win-x64.zip` | Extraia onde quiser e abra o `Rembg Studio.exe`. | Mesmos arquivos que o instalador grava |
 
 Os executáveis **não têm assinatura digital**, então o SmartScreen do Windows pode avisar ("Mais informações" e
 depois "Executar assim mesmo"). Antes disso, confira o arquivo com o `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\RembgStudio-1.1.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\RembgStudio-Setup-1.2.0.exe -Algorithm SHA256
 ```
 
 ### 3. Primeira abertura
@@ -244,11 +241,15 @@ As versões **não têm assinatura digital** e nenhum pedido de assinatura foi a
 
 ## O que foi testado
 
-**Código ainda sem release**, em compilação local, no mesmo computador: `tests/e2e.mjs` (33 verificações),
+**Código da 1.2.0, antes da release**, em compilação local, no mesmo computador: `tests/e2e.mjs` (33 verificações),
 `tests/e2e-studio.mjs` (22), `tests/update-e2e.mjs` e `tests/test_worker.py`. O ViTMatte só foi testado com um
-resultado simulado, e o instalador não foi testado.
+resultado simulado.
 
-Versão 1.1.0, num único computador (veja os requisitos).
+**Pacotes 1.2.0 publicados:** numa máquina limpa do GitHub Actions, o instalador instalou, o app abriu na versão certa, o
+portátil abriu e a desinstalação manteve os dados do usuário. Esse teste não remove fundos. Atualizar da 1.1.0 para
+a 1.2.0 ainda não foi testado com os arquivos publicados.
+
+Os testes abaixo são da versão 1.1.0, num único computador (veja os requisitos).
 
 **No pacote compilado pelo GitHub:** o `RembgStudio-1.1.0-win-x64.zip` passou nas 33 verificações do app
 (`tests/e2e.mjs`), com o rembg e a GPU reais. O hash conferiu, e os 79 arquivos eram idênticos aos de uma
@@ -269,7 +270,7 @@ versão, que mudou só documentos, autoria e comentários do workflow:
 
 **Outras simulações:** as janelas de abrir e salvar, e o arrastar e soltar (evento injetado no Chromium).
 
-**Não testado:** o instalador e o portátil publicados; a atualização de uma cópia instalada; baixar de uma release
+**Não testado:** a atualização de uma cópia instalada; baixar de uma release
 publicada de verdade; assinatura com uma versão assinada; as etapas de assinatura do workflow; o ViTMatte; baixar
 modelo pelo app; os outros 13 modelos; alguns botões do lote; escolher outro `python.exe`; atalhos de teclado; o
 tema "Igual ao Windows"; instalação só com CPU; outros computadores, placas e versões do Windows.

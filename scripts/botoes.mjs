@@ -3,7 +3,7 @@
 //   node scripts/botoes.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-const VERSAO = '1.1.0'
+const VERSAO = '1.2.0'
 const TAMANHOS = { instalador: '116 MB', portatil: '106 MB', zip: '147 MB' }
 
 const BASE = `https://github.com/odavyyy/rembg-studio/releases/download/v${VERSAO}`
@@ -34,13 +34,13 @@ const IDIOMAS = [
     readme: 'README.md',
     principal: { arquivo: 'baixar-principal.svg', titulo: 'Baixar para Windows', subtitulo: `Instalador .exe · v${VERSAO} · ${TAMANHOS.instalador}`, alt: `Baixar o instalador (v${VERSAO})` },
     secundario: { arquivo: 'baixar-secundario.svg', titulo: 'Baixar versão portátil', subtitulo: `Sem instalação · v${VERSAO} · ${TAMANHOS.portatil}`, alt: `Baixar a versão portátil (v${VERSAO})` },
-    linha: `Windows 64 bits · precisa do <a href="#instalação">rembg instalado</a> · sem assinatura digital · estes dois .exe ainda não foram testados (<a href="${BASE}/${ARQUIVOS.zip}">o .zip, ${TAMANHOS.zip}, foi</a>) · <a href="../../releases/latest">todas as versões</a>`,
+    linha: `Windows 64 bits · precisa do <a href="#instalação">rembg instalado</a> · sem assinatura digital · <a href="${BASE}/${ARQUIVOS.zip}">versão em .zip (${TAMANHOS.zip})</a> · <a href="../../releases/latest">todas as versões</a>`,
   },
   {
     readme: 'README.en.md',
     principal: { arquivo: 'download-main.svg', titulo: 'Download for Windows', subtitulo: `.exe installer · v${VERSAO} · ${TAMANHOS.instalador}`, alt: `Download the installer (v${VERSAO})` },
     secundario: { arquivo: 'download-portable.svg', titulo: 'Download portable', subtitulo: `No installation · v${VERSAO} · ${TAMANHOS.portatil}`, alt: `Download the portable version (v${VERSAO})` },
-    linha: `Windows 64-bit · requires <a href="#install">rembg installed</a> · not code-signed · these two .exe files have not been tested (<a href="${BASE}/${ARQUIVOS.zip}">the .zip, ${TAMANHOS.zip}, has</a>) · <a href="../../releases/latest">all versions</a>`,
+    linha: `Windows 64-bit · requires <a href="#install">rembg installed</a> · not code-signed · <a href="${BASE}/${ARQUIVOS.zip}">.zip version (${TAMANHOS.zip})</a> · <a href="../../releases/latest">all versions</a>`,
   },
 ]
 

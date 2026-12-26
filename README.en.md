@@ -10,13 +10,13 @@
 
 <!-- botoes:inicio (gerado por scripts/botoes.mjs) -->
 <p align="center">
-  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.1.0/RembgStudio-Setup-1.1.0.exe"><img src="docs/botoes/download-main.svg" alt="Download the installer (v1.1.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-Setup-1.2.0.exe"><img src="docs/botoes/download-main.svg" alt="Download the installer (v1.2.0)" width="330"></a>
   &nbsp;&nbsp;
-  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.1.0/RembgStudio-1.1.0-portatil.exe"><img src="docs/botoes/download-portable.svg" alt="Download the portable version (v1.1.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-1.2.0-portatil.exe"><img src="docs/botoes/download-portable.svg" alt="Download the portable version (v1.2.0)" width="330"></a>
 </p>
 
 <p align="center">
-  Windows 64-bit · requires <a href="#install">rembg installed</a> · not code-signed · these two .exe files have not been tested (<a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.1.0/RembgStudio-1.1.0-win-x64.zip">the .zip, 147 MB, has</a>) · <a href="../../releases/latest">all versions</a>
+  Windows 64-bit · requires <a href="#install">rembg installed</a> · not code-signed · <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-1.2.0-win-x64.zip">.zip version (147 MB)</a> · <a href="../../releases/latest">all versions</a>
 </p>
 <!-- botoes:fim -->
 
@@ -29,9 +29,6 @@ PNG, WebP or JPG. Images are processed on your computer and are not uploaded any
 > **The app's interface is in Brazilian Portuguese only.**
 >
 > **rembg is not bundled.** You install it once (see [Install](#install)); the app finds it and uses it.
-
-> **This page describes the code in this repository, which has not been released yet.** The downloads above are 1.1.0,
-> which has no finishing, brush, versions, WebP or JPG.
 
 ## Features
 
@@ -108,15 +105,15 @@ From the [Releases](../../releases) page, pick one:
 
 | File | What it is |
 |---|---|
-| `RembgStudio-Setup-1.1.0.exe` | Installer (per user, you choose the folder). **Not tested.** |
-| `RembgStudio-1.1.0-portatil.exe` | Single portable file. It unpacks on every launch, so it starts a bit slower. **The published file was not tested.** |
-| `RembgStudio-1.1.0-win-x64.zip` | Extract anywhere and run `Rembg Studio.exe`. **This published package was tested.** |
+| `RembgStudio-Setup-1.2.0.exe` | Installer (per user, you choose the folder). Automated test: installs, opens and uninstalls. |
+| `RembgStudio-1.2.0-portatil.exe` | Single portable file. It unpacks on every launch, so it starts a bit slower. Automated test: opens. |
+| `RembgStudio-1.2.0-win-x64.zip` | Extract anywhere and run `Rembg Studio.exe`. Same files the installer writes. |
 
 The builds are **not code-signed**, so Windows SmartScreen may warn you. Verify your download against
 `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\RembgStudio-1.1.0-portatil.exe -Algorithm SHA256
+Get-FileHash .\RembgStudio-Setup-1.2.0.exe -Algorithm SHA256
 ```
 
 ### 3. First run
@@ -141,7 +138,7 @@ GitHub's own digest when present), and asks before doing anything.
 
 Only the app is updated: Python, rembg, CUDA, drivers, models, settings, history and your files are left alone.
 Unsaved results are lost when the app restarts (you are warned), and installing is refused while the queue is busy.
-Version 1.0.0 has no updater, so moving from it to 1.1.0 is a manual download.
+Version 1.0.0 has no updater, so moving from it to a newer version is a manual download.
 
 Limits: the checksums come from the same release as the files, so they catch damaged downloads but do **not** prove
 authorship if the repository or account were compromised. Builds are not signed yet. Once a signed version is in
@@ -235,11 +232,14 @@ Builds are **not code-signed** and no signing application has been approved. See
 
 ## Status and testing
 
-**Unreleased code**, local build, same computer: `tests/e2e.mjs` (33 checks), `tests/e2e-studio.mjs` (22),
-`tests/update-e2e.mjs` and `tests/test_worker.py`. ViTMatte was only tested with a simulated result, and the
-installer was not tested.
+**1.2.0 code, before the release**, local build, same computer: `tests/e2e.mjs` (33 checks), `tests/e2e-studio.mjs` (22),
+`tests/update-e2e.mjs` and `tests/test_worker.py`. ViTMatte was only tested with a simulated result.
 
-Version 1.1.0, one test machine (see Requirements).
+**Published 1.2.0 packages:** on a clean GitHub Actions machine, the installer ran, the app opened with the right version,
+the portable file opened, and uninstalling kept the user's data. That test does not remove any backgrounds. Updating
+from 1.1.0 to 1.2.0 has not been tested with the published files.
+
+The tests below are for version 1.1.0, on one test machine (see Requirements).
 
 **On the package built by GitHub:** `RembgStudio-1.1.0-win-x64.zip` passed the 33 app checks (`tests/e2e.mjs`) with
 the real rembg installation and GPU. Its hash matched and its 79 files were identical to a local build of the same
@@ -266,7 +266,7 @@ only documentation, ownership and workflow comments:
 
 **Other simulations:** open/save dialogs are stubbed; drag and drop is injected through Chrome DevTools Protocol.
 
-**Not tested:** the published installer and portable files; updating an installed copy; downloading from a real
+**Not tested:** updating an installed copy; downloading from a real
 published release; signature checking with a signed build; the signing steps of the release workflow; ViTMatte;
 downloading a model from the app; the other 13 models; some batch buttons; choosing another `python.exe`; keyboard
 shortcuts; the "follow Windows" theme; CPU-only installs; other computers, GPUs or Windows versions.
