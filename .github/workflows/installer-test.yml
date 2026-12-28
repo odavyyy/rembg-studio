@@ -49,7 +49,8 @@ jobs:
       - name: Install, open, update and uninstall
         shell: pwsh
         run: |
-          $extra = if ($env:PREVIOUS) { @("previous/RembgStudio-Setup-$env:PREVIOUS.exe") } else { @() }
+          # o @( ) por fora mantem uma lista; sem ele o PowerShell passaria o caminho letra por letra
+          $extra = @(if ($env:PREVIOUS) { "previous/RembgStudio-Setup-$env:PREVIOUS.exe" })
           node tests/installer-ci.mjs packages $env:VERSION @extra
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

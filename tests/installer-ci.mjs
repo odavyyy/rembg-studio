@@ -34,7 +34,7 @@ async function until(fn, what, ms = 90_000) {
 }
 
 // abre o app, le versao e tipo de instalacao pela propria interface e fecha
-async function open(file, port) {
+async function open(file, port, change) {
   const child = spawn(file, [`--remote-debugging-port=${port}`], { detached: true, stdio: 'ignore' })
   child.unref()
   const target = await until(async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'), `abrir ${file}`)
@@ -49,7 +49,9 @@ async function open(file, port) {
   })
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.value
   await until(() => evaluate(`!!document.querySelector('[data-testid="nav-about"]')`), 'interface desenhada')
+  if (change) await evaluate(`window.api.setSettings(${JSON.stringify(change)})`)
   const state = await evaluate('window.api.updateState()')
+  state.settings = (await evaluate('window.api.getInitialState()')).settings
   const shot = await send('Page.captureScreenshot')
   mkdirSync('installer-shots', { recursive: true })
   writeFileSync(join('installer-shots', `${port}.png`), Buffer.from(shot.data, 'base64'))
@@ -66,11 +68,15 @@ async function test(name, fn) {
 }
 
 const marker = join(userData, 'marcador-do-teste.txt')
+const custom = { theme: 'light', namePattern: '{nome}-do-teste' }
+const keeps = (s) => Object.entries(custom).every(([k, v]) => s.settings[k] === v)
 if (previous) {
+  if (!existsSync(resolve(previous))) throw new Error(`instalador anterior não encontrado: ${previous}`)
   await test('a versão anterior instala e abre', async () => {
     run(resolve(previous), ['/S', '/currentuser'])
-    const s = await open(exe, 9401)
+    const s = await open(exe, 9401, custom)
     assert(s.installType === 'installed' && s.currentVersion !== version, JSON.stringify(s))
+    assert(keeps(s), 'a versão anterior não gravou as configurações')
     writeFileSync(marker, 'dados do usuario')
   })
 }
@@ -89,7 +95,11 @@ await test('os arquivos instalados são iguais aos do ZIP', () => {
 await test('o app instalado abre na versão certa', async () => {
   const s = await open(exe, 9402)
   assert(s.installType === 'installed' && s.currentVersion === version, JSON.stringify(s))
-  if (previous) assert(existsSync(marker), 'os dados do usuário sumiram')
+  if (previous) {
+    assert(existsSync(marker), 'os dados do usuário sumiram')
+    assert(keeps(s), `as configurações mudaram: ${JSON.stringify(s.settings)}`)
+    console.log('       dados e configurações da versão anterior mantidos')
+  }
 })
 await test('o portátil abre na versão certa', async () => {
   const s = await open(join(dir, `RembgStudio-${version}-portatil.exe`), 9403)
