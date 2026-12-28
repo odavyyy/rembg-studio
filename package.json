@@ -1,7 +1,7 @@
 {
   "name": "rembg-studio",
   "productName": "Rembg Studio",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A Windows desktop app for background removal using rembg, with GPU acceleration and batch processing.",
   "author": "odavyyy",
   "license": "MIT",
