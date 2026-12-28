@@ -246,8 +246,8 @@ As versões **não têm assinatura digital** e nenhum pedido de assinatura foi a
 resultado simulado.
 
 **Pacotes 1.2.0 publicados:** numa máquina limpa do GitHub Actions, o instalador instalou, o app abriu na versão certa, o
-portátil abriu e a desinstalação manteve os dados do usuário. Esse teste não remove fundos. Atualizar da 1.1.0 para
-a 1.2.0 ainda não foi testado com os arquivos publicados.
+portátil abriu e a desinstalação manteve os dados do usuário. Esse teste não remove fundos. Instalar a 1.2.0
+por cima da 1.1.0 publicada também funcionou, e as configurações e a pasta de dados foram mantidas.
 
 Os testes abaixo são da versão 1.1.0, num único computador (veja os requisitos).
 
@@ -270,7 +270,7 @@ versão, que mudou só documentos, autoria e comentários do workflow:
 
 **Outras simulações:** as janelas de abrir e salvar, e o arrastar e soltar (evento injetado no Chromium).
 
-**Não testado:** a atualização de uma cópia instalada; baixar de uma release
+**Não testado:** atualizar uma cópia instalada pelo botão do app; baixar de uma release
 publicada de verdade; assinatura com uma versão assinada; as etapas de assinatura do workflow; o ViTMatte; baixar
 modelo pelo app; os outros 13 modelos; alguns botões do lote; escolher outro `python.exe`; atalhos de teclado; o
 tema "Igual ao Windows"; instalação só com CPU; outros computadores, placas e versões do Windows.

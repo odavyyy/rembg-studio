@@ -236,8 +236,8 @@ Builds are **not code-signed** and no signing application has been approved. See
 `tests/update-e2e.mjs` and `tests/test_worker.py`. ViTMatte was only tested with a simulated result.
 
 **Published 1.2.0 packages:** on a clean GitHub Actions machine, the installer ran, the app opened with the right version,
-the portable file opened, and uninstalling kept the user's data. That test does not remove any backgrounds. Updating
-from 1.1.0 to 1.2.0 has not been tested with the published files.
+the portable file opened, and uninstalling kept the user's data. That test does not remove any backgrounds. Installing
+1.2.0 over the published 1.1.0 also worked, and the settings and data folder were kept.
 
 The tests below are for version 1.1.0, on one test machine (see Requirements).
 
@@ -266,7 +266,7 @@ only documentation, ownership and workflow comments:
 
 **Other simulations:** open/save dialogs are stubbed; drag and drop is injected through Chrome DevTools Protocol.
 
-**Not tested:** updating an installed copy; downloading from a real
+**Not tested:** updating an installed copy from inside the app; downloading from a real
 published release; signature checking with a signed build; the signing steps of the release workflow; ViTMatte;
 downloading a model from the app; the other 13 models; some batch buttons; choosing another `python.exe`; keyboard
 shortcuts; the "follow Windows" theme; CPU-only installs; other computers, GPUs or Windows versions.
