@@ -21,6 +21,10 @@
 <!-- botoes:fim -->
 
 <p align="center">
+  <a href="https://odavyyy.github.io/rembg-studio/">Site do projeto, com uma prévia para mexer</a>
+</p>
+
+<p align="center">
   <a href="PRIVACY.md">Privacidade</a> · <a href="TERMS.md">Condições de uso</a> · <a href="MODEL_LICENSES.md">Licenças dos modelos</a> · <a href="CODE_SIGNING_POLICY.md">Política de assinatura de código (Code signing policy)</a>
 </p>
 
