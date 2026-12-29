@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rembg Studio: tire o fundo sem a foto sair do PC</title>
+<meta name="description" content="App grátis para Windows que remove o fundo de fotos no seu próprio computador, com pincel, fundos prontos e lote. Código aberto.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Rembg Studio: tire o fundo sem a foto sair do PC">
+<meta property="og:description" content="App grátis para Windows que remove o fundo de fotos no seu próprio computador. Código aberto.">
+<meta property="og:image" content="https://odavyyy.github.io/rembg-studio/img/finish.webp">
+<link rel="icon" href="img/logo.png">
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--fundo:#fff;--sup:#f3f4f7;--linha:#d9dce5;--txt:#181b22;--sec:#565e6e;--viol:#5b4ae8;--cafe:#a5310f;--e:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fundo);color:var(--txt);font:17px/1.6 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}img{max-width:100%;height:auto;display:block}
+:focus-visible{outline:3px solid var(--viol);outline-offset:3px}
+.w{max-width:1160px;margin:0 auto;padding:0 24px}
+/* topo: o quadriculado de "sem fundo" */
+.topo{background:conic-gradient(#f5f6f8 25%,#fff 0 50%,#f5f6f8 0 75%,#fff 0) 50% 0/64px 64px;border-bottom:1px solid var(--linha)}
+header{display:flex;align-items:center;gap:12px;height:72px;font-weight:650}
+header img{width:38px}header nav{margin-left:auto;display:flex;gap:24px;font-weight:450;font-size:15px}header a{text-decoration:none}header nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:5fr 7fr;gap:48px;align-items:center;padding-top:32px;padding-bottom:72px}
+h1{font-size:clamp(38px,4.9vw,58px);line-height:1.05;letter-spacing:-.03em;margin:0 0 20px;font-weight:750;text-wrap:balance}
+.hero p{font-size:19px;margin:0 0 28px;max-width:28em}
+.bts{display:flex;flex-wrap:wrap;gap:12px}
+.bt{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid #aeb4c2;background:#fff;transition:background-color .15s var(--e)}
+.bt:hover{background:var(--sup)}.bt.p{background:var(--viol);border-color:var(--viol);color:#fff}.bt.p:hover{background:#4a39d6}
+.hero .nota{font-size:14px;line-height:1.55;margin:16px 0 0}
+/* prévia que dá para mexer */
+.demo{border:1px solid #121419;background:#121419;color:#e8eaf0;border-radius:14px;overflow:hidden;font-size:14px}
+.demo .aviso{margin:0;padding:10px 16px;font-size:13px;line-height:1.45;max-width:none;color:#c9cdd8}
+.palco{--x:46%;position:relative;aspect-ratio:3/2;overflow:hidden;background:conic-gradient(#2a2d35 25%,#1c1f25 0 50%,#2a2d35 0 75%,#1c1f25 0) 0 0/24px 24px;isolation:isolate}
+.palco>*{position:absolute;inset:0;width:100%;height:100%}
+.palco img{object-fit:cover;pointer-events:none}
+.cor{background:var(--f,none)}
+.desf{filter:blur(18px);transform:scale(1.12);opacity:0}.palco.b .desf{opacity:1}
+.rec{filter:var(--c) var(--s)}
+.orig{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.palco input{appearance:none;-webkit-appearance:none;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.palco input::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:100%}.palco input::-moz-range-thumb{width:2px;height:100%;border:0}
+.palco .linha{left:var(--x);width:2px;margin-left:-1px;background:#fff;pointer-events:none}
+.linha::after{content:"";position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23181b22' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 14-6 6 6 6m8-12 6 6-6 6'/%3E%3C/svg%3E")}
+.palco input:focus-visible~.linha::after{outline:3px solid var(--viol);outline-offset:3px}
+.palco em{inset:12px auto auto 12px;width:auto;height:auto;background:#000c;color:#fff;font-style:normal;font-size:13px;font-weight:600;line-height:1;padding:7px 10px;border-radius:6px;pointer-events:none}.palco em+em{left:auto;right:12px}
+.ctl{display:grid;gap:12px;padding:14px 16px 16px}.ctl div{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ctl .fim{gap:8px 10px}
+.ctl button{font:inherit;color:inherit;background:none;border:1px solid #3a3f4c;border-radius:8px;min-height:38px;padding:0 13px;cursor:pointer}.ctl button:hover{background:#20242c}
+.ctl button[aria-pressed=true]{background:#2c2854;border-color:#9285ff}
+.ctl .k{width:38px;padding:0;background:var(--k);border-color:#6a7080}.ctl .k:hover{background:var(--k)}.ctl .k[aria-pressed=true]{background:var(--k);border-color:#121419;box-shadow:0 0 0 2px #9285ff}
+section{padding:76px 0;border-top:1px solid var(--linha)}main>section:first-child{border:0}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.12;letter-spacing:-.02em;margin:0 0 28px;font-weight:700;text-wrap:balance}
+.faz{display:grid;grid-template-columns:1fr 1fr;gap:28px 56px;margin:0;padding:0;list-style:none}.faz strong{display:block;font-size:19px}.faz span{color:var(--sec)}
+.nao{margin:36px 0 0;color:var(--sec);max-width:46em}.nao strong{color:var(--txt)}
+.telas{display:grid;grid-template-columns:1fr 1fr;gap:28px 24px}figure{margin:0}figure img{border-radius:10px;width:100%}figcaption{margin-top:8px;color:var(--sec);font-size:15px}
+.passos{background:var(--sup)}.passos ol{margin:0;padding:0;list-style:none;display:grid;gap:28px;counter-reset:n}
+.passos li{counter-increment:n;display:grid;grid-template-columns:48px 1fr;column-gap:8px}.passos li::before{content:counter(n);font-size:32px;font-weight:700;line-height:1.1;color:var(--viol);grid-row:1/9}
+.passos strong{font-size:19px}.passos li>*{grid-column:2}.passos li p{margin:4px 0 0;color:var(--sec);max-width:44em}
+.passos pre+p{margin-top:16px}pre{margin:10px 0 0;background:#121419;color:#e8eaf0;border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.5 Consolas,ui-monospace,monospace}
+.risco{background:var(--cafe);color:#fff;border:0}.risco p{font-size:20px;max-width:42em;margin:0 0 16px}.risco p:last-child{margin:0}.risco :focus-visible{outline-color:#fff}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--linha);padding:12px 12px 12px 0;text-align:left;vertical-align:top}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:56px}.dois p{color:var(--sec);margin:0 0 16px}
+footer{padding:40px 0 56px;border-top:1px solid var(--linha);color:var(--sec);font-size:15px}footer .w{display:flex;align-items:center;gap:20px}footer img{width:56px}footer p{margin:0}
+@media(max-width:860px){.hero,.dois,.telas,.faz{grid-template-columns:1fr}.dois{gap:36px}.hero{gap:32px;padding-top:12px;padding-bottom:48px}header nav{gap:18px}header nav a:first-child{display:none}section{padding:52px 0}}
+@media(max-width:460px){.w{padding-left:18px;padding-right:18px}.passos li{grid-template-columns:34px 1fr}.passos li::before{font-size:26px}.ctl button{padding:0 11px}.ctl .k{padding:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<div class="topo"><header class="w"><img src="img/logo.png" alt="" width="38" height="38"><span>Rembg Studio</span><nav><a href="#faz">O que faz</a><a href="#instalar">Instalar</a><a href="https://github.com/odavyyy/rembg-studio">Código</a></nav></header>
+<div class="w hero"><div><h1>Tire o fundo sem a foto sair do PC</h1>
+<p>Um app para Windows que recorta a foto no seu próprio computador. Arraste a imagem, corrija com o pincel, escolha o fundo e salve.</p>
+<div class="bts"><a class="bt p" href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-Setup-1.2.0.exe">Baixar para Windows</a><a class="bt" href="#instalar">Como instalar</a></div>
+<p class="nota">Versão 1.2.0, 116 MB, grátis. Só para Windows de 64 bits. O app precisa do rembg, que é instalado à parte com <a href="#instalar">dois comandos</a>.</p></div>
+<div class="demo" role="group" aria-label="Demonstração do Rembg Studio"><p class="aviso">Demonstração: a foto é de exemplo e já veio recortada. Arraste a linha e troque o fundo.</p><div class="palco" id="palco"><div class="cor"></div><img class="desf" src="img/cafe.webp" alt=""><img class="rec" src="img/cafe-recorte.webp" width="600" height="400" alt="Xícara de café recortada, sem a mesa"><img class="orig" src="img/cafe.webp" width="600" height="400" alt="Foto original da xícara sobre uma mesa de madeira">
+<input id="x" type="range" min="0" max="100" value="46" aria-label="Comparar antes e depois"><div class="linha"></div><em>Antes</em><em>Depois</em></div>
+<div class="ctl"><div id="estilos" role="group" aria-label="Estilo pronto"></div><div class="fim"><div id="cores" role="group" aria-label="Cor do fundo"></div><button type="button" id="sombra" aria-pressed="false">Sombra</button><button type="button" id="contorno" aria-pressed="false">Contorno</button></div></div></div></div></div>
+<main>
+<section id="faz"><div class="w"><h2>O que dá pra fazer com ele</h2><ul class="faz">
+<li><strong>Borda sem contorno escuro</strong><span>O app calcula a cor real da borda, para o recorte não ficar com aquela linha preta em fundo claro.</span></li>
+<li><strong>Pincel pra corrigir</strong><span>Apagou demais? Pinte de volta. Dá pra desfazer, refazer e suavizar a borda.</span></li>
+<li><strong>Fundo novo na hora</strong><span>Cor, degradê, outra imagem ou o próprio fundo desfocado, com sombra e contorno.</span></li>
+<li><strong>Muitas fotos de uma vez</strong><span>Coloque até 1000 na fila e aplique o mesmo acabamento em todas com um clique.</span></li>
+<li><strong>Vários modelos de recorte</strong><span>O rembg tem 16 modelos que rodam no PC, para fotos em geral, pessoas, roupas e anime.</span></li>
+<li><strong>Seus arquivos no lugar</strong><span>Salva em PNG, WebP ou JPG, e não substitui nada sem perguntar.</span></li></ul>
+<p class="nao"><strong>O que ele não faz:</strong> não funciona em celular, Mac ou Linux, não traz o rembg junto e só acelera com placa NVIDIA. Sem ela, usa o processador, que é mais lento.</p></div></section>
+
+<section><div class="w"><h2>Dá uma olhada</h2><div class="telas">
+<figure><img src="img/finish.webp" width="1304" height="801" alt="Antes e depois de uma xícara com o fundo original desfocado" loading="lazy"><figcaption>O fundo original, desfocado</figcaption></figure>
+<figure><img src="img/product.webp" width="1304" height="801" alt="Xícara centralizada em fundo branco, com sombra" loading="lazy"><figcaption>Foto de produto, com sombra</figcaption></figure>
+<figure><img src="img/batch.webp" width="1320" height="820" alt="Lista com seis imagens processadas em lote" loading="lazy"><figcaption>Várias imagens na fila</figcaption></figure>
+<figure><img src="img/models.webp" width="1320" height="820" alt="Lista de modelos com notas de velocidade e qualidade" loading="lazy"><figcaption>A escolha do modelo</figcaption></figure></div>
+<p class="nao">Telas reais do app, com fotos livres e pastas de teste. Algumas são da versão 1.1.0. As notas de velocidade e qualidade dos modelos são aproximadas.</p></div></section>
+
+<section class="passos" id="instalar"><div class="w"><h2>Como instalar</h2><ol>
+<li><strong>Instale o uv</strong><p>É o programa que instala o rembg. Abra o PowerShell do Windows, cole e aperte Enter. Depois feche e abra o PowerShell de novo.</p><pre tabindex="0">winget install astral-sh.uv</pre></li>
+<li><strong>Instale o rembg</strong><p>É ele que tira o fundo. Com placa NVIDIA, use este, que baixa mais de 1 GB:</p><pre tabindex="0">uv tool install "rembg[gpu,cli]==2.0.88" --python 3.12 --with "onnxruntime-gpu[cuda,cudnn]==1.32.0"</pre><p>Sem placa NVIDIA, use este. Ele ainda não foi testado com o app:</p><pre tabindex="0">uv tool install "rembg[cpu,cli]==2.0.88" --python 3.12</pre></li>
+<li><strong>Baixe e abra o Rembg Studio</strong><p><a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-Setup-1.2.0.exe">Instalador</a> ou <a href="https://github.com/odavyyy/rembg-studio/releases/download/v1.2.0/RembgStudio-1.2.0-portatil.exe">versão portátil</a>. O Windows pode mostrar um aviso, porque o app não tem assinatura digital. Se você confia no arquivo, clique em Mais informações e depois em Executar assim mesmo.</p><p>Para conferir o arquivo antes, compare com o SHA256SUMS.txt da <a href="https://github.com/odavyyy/rembg-studio/releases/latest">página de versões</a>. Na primeira foto, o modelo de recorte também é baixado.</p></li></ol>
+<p class="nao">O app só foi testado no Windows 11 Pro, em um único PC com placa RTX 5060 Ti.</p></div></section>
+
+<section class="risco" id="riscos"><div class="w"><h2>Vai usar pra vender? Leia antes</h2><p>Cada modelo de recorte tem a própria licença. O <strong>bria-rmbg</strong> é só para uso não comercial. O modelo padrão, <strong>isnet-general-use</strong>, não diz qual é a licença dele, e isso não quer dizer que o uso é livre.</p><p>Veja a <a href="https://github.com/odavyyy/rembg-studio/blob/main/MODEL_LICENSES.md">lista de licenças dos modelos</a>. E salve antes de fechar: o que não foi salvo se perde.</p></div></section>
+
+<section id="privacidade"><div class="w dois"><div><h2>Suas fotos ficam com você</h2><p>O recorte acontece no seu PC. O app não envia suas imagens e não tem conta, anúncio nem servidor nosso.</p><p>O histórico guarda miniaturas e o caminho dos arquivos no seu computador, sem senha. Dá pra limpar quando quiser. <a href="https://github.com/odavyyy/rembg-studio/blob/main/PRIVACY.md">Política de privacidade completa</a>.</p></div>
+<table><tr><th>Quando você</th><th>O app fala com</th></tr><tr><td>Verifica ou baixa uma atualização</td><td>GitHub</td></tr><tr><td>Usa um modelo pela primeira vez</td><td>O endereço do modelo, hoje no GitHub</td></tr><tr><td>Recorta com um modelo já baixado</td><td>Ninguém</td></tr></table></div></section>
+
+<section><div class="w dois"><div><h2>De onde veio</h2><p>Quem tira o fundo é o <a href="https://github.com/danielgatis/rembg">rembg</a>, de Daniel Gatis. O Rembg Studio é um projeto independente, sem vínculo com ele. Foi feito com a ajuda do Claude, uma IA da Anthropic, que escreveu a maior parte do código.</p></div>
+<div><h2>Licença e créditos</h2><p>Código aberto, com <a href="https://github.com/odavyyy/rembg-studio/blob/main/LICENSE">licença MIT</a>.</p><p>As fotos de exemplo vêm do <a href="https://github.com/scikit-image/scikit-image">scikit-image</a>, em domínio público (CC0): o café é de Rachel Michetti, cortesia do Pikolo Espresso Bar, e o gato é de Stefan van der Walt. Fonte <a href="fonts/OFL.txt">Inter</a>, sob a OFL.</p></div></div></section>
+</main>
+<footer><div class="w"><img src="img/logo.png" alt="" width="56" height="56"><p>Feito por <a href="https://github.com/odavyyy">Davy</a>. Achou um problema? <a href="https://github.com/odavyyy/rembg-studio/issues">Conta pra gente</a>.<br>Não publique fotos pessoais nas mensagens, elas são públicas.</p></div></footer>
+<script>
+const $=id=>document.getElementById(id),palco=$('palco');
+$('x').oninput=e=>palco.style.setProperty('--x',e.target.value+'%');
+const s={};
+const estilos=[['Transparente',{f:'none'}],['Produto',{f:'#fff',s:1}],['Estúdio',{f:'linear-gradient(#f5f6f8,#c3cbd9)',s:1}],['Desfocado',{f:'none',b:1}],['Adesivo',{f:'none',s:1,c:1}]];
+const cores=[['Branco','#ffffff'],['Preto','#111318'],['Amarelo','#f5a524'],['Verde','#2f9e6e'],['Azul','#2b6cde']];
+const contorno=[[3,0],[-3,0],[0,3],[0,-3]].map(p=>`drop-shadow(${p[0]}px ${p[1]}px 0 #fff)`).join(' ');
+function pinta(){palco.style.setProperty('--f',s.f);palco.style.setProperty('--s',s.s?'drop-shadow(0 8px 12px #00000073)':'opacity(1)');palco.style.setProperty('--c',s.c?contorno:'opacity(1)');palco.classList.toggle('b',!!s.b);
+[...$('estilos').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===s.e));[...$('cores').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===s.k));$('sombra').setAttribute('aria-pressed',!!s.s);$('contorno').setAttribute('aria-pressed',!!s.c)}
+estilos.forEach(([n,v],i)=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{Object.assign(s,{s:0,c:0,b:0,k:-1,e:i},v);pinta()};$('estilos').append(b)});
+cores.forEach(([n,c],i)=>{const b=document.createElement('button');b.type='button';b.className='k';b.title=n;b.setAttribute('aria-label',n);b.style.setProperty('--k',c);b.onclick=()=>{Object.assign(s,{f:c,b:0,k:i,e:-1});pinta()};$('cores').append(b)});
+$('sombra').onclick=()=>{s.s=!s.s;s.e=-1;pinta()};$('contorno').onclick=()=>{s.c=!s.c;s.e=-1;pinta()};
+$('estilos').children[0].click();
+</script></body></html>
